@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Simulador ecocardiográfico</title>
+<meta name="claude:search" content="Simulador ecocardiográfico de un corazón sano con vistas paraesternales, apicales y subcostales, modo 2D, modo M, Doppler color, pulsado, continuo y tisular, con calibradores. Calibrado con valores de guías ASE/EACVI y con los tiempos sistólicos de 17 voluntarios sanos de HeartCycle (PhysioNet). Incluye registros reales de HeartCycle y un cine apical real de CAMUS con sus contornos.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#16181b; --panel:#1f2226; --line:#30353b; --tx:#e4e8eb; --mut:#9aa4ac; --acc:#7cc7b4; --acc2:#ffe38a; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+  h2 { font-size: 18px; font-weight: 600; margin: 34px 0 8px; }
+  h3 { font-size: 14px; font-weight: 600; margin: 14px 0 6px; color: var(--mut); }
+  p { margin: 6px 0; }
+  .mut { color: var(--mut); }
+  .sub { color: var(--mut); margin-bottom: 14px; }
+  .console { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  @media (max-width: 980px) { .console { grid-template-columns: 1fr; } }
+  .screen { background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  canvas#scr { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 14px; color: var(--tx); background: #2a2e33; border: 1px solid #3a4047; border-radius: 6px; min-height: 44px; padding: 6px 11px; cursor: pointer; }
+  button:hover { background: #32373d; }
+  button[aria-pressed="true"] { background: #2d4a44; border-color: var(--acc); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 116px 1fr 74px; gap: 8px; align-items: center; min-height: 40px; }
+  .row label { font-size: 14px; color: var(--mut); }
+  .row output { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 32px; accent-color: var(--acc); }
+  .tgc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tgc input { width: 100%; }
+  .chk { display: flex; gap: 18px; margin: 8px 0; }
+  .chk label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+  .chk input { width: 20px; height: 20px; accent-color: var(--acc); }
+  #presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  #meas { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+  #auto { font-size: 14px; color: var(--acc2); min-height: 20px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { color: var(--mut); font-weight: 600; }
+  td.src { color: var(--mut); white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  .scroll { overflow-x: auto; background: #000; border: 1px solid var(--line); border-radius: 8px; }
+  #gcv { display: block; height: 274px; touch-action: none; cursor: crosshair; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  @media (max-width: 980px) { .two { grid-template-columns: 1fr; } }
+  #ccv { display: block; width: 100%; height: auto; background: #000; border: 1px solid var(--line); border-radius: 8px; touch-action: none; cursor: crosshair; }
+  #chart svg { width: 100%; height: auto; }
+  #chart text { fill: var(--mut); font-size: 12px; }
+  #chart .grid { stroke: var(--line); }
+  #chart .p1 { fill: var(--acc); opacity: .75; } #chart .p2 { fill: #e6a96b; opacity: .75; }
+  #chart .f1 { stroke: var(--acc); stroke-width: 2; } #chart .f2 { stroke: #e6a96b; stroke-width: 2; }
+  #chart .l1 { fill: var(--acc); } #chart .l2 { fill: #e6a96b; }
+  .refs li { margin: 4px 0; font-size: 14px; }
+  .note { font-size: 14px; color: var(--mut); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simulador ecocardiográfico</h1>
+  <p class="sub">Corazón sano en tiempo real. <span id="viewname"></span>. Toque la imagen para colocar el cursor o el volumen de muestra.</p>
+
+  <div class="console">
+    <div class="screen"><canvas id="scr" width="960" height="640" aria-label="Pantalla del ecógrafo"></canvas></div>
+    <div class="panel">
+      <div id="srcbox"><h3>Origen de la imagen</h3>
+      <div class="seg" id="src"></div></div>
+      <h3>Vista</h3>
+      <div class="seg" id="views"></div>
+      <h3>Modo</h3>
+      <div class="seg" id="modes"></div>
+
+      <h3>Transductor</h3>
+      <div class="row"><label for="pang">Angulación en el plano</label><input type="range" id="pang" min="-20" max="20" step="1"><output id="pangv"></output></div>
+      <div class="row"><label for="pslide">Deslizar</label><input type="range" id="pslide" min="-2" max="2" step="0.1"><output id="pslidev"></output></div>
+      <div class="row"><label for="ptilt">Inclinación fuera del plano</label><input type="range" id="ptilt" min="-1" max="1" step="0.02"><output id="ptiltv"></output></div>
+      <div class="row"><label for="prot">Rotación</label><input type="range" id="prot" min="-1" max="1" step="0.02"><output id="protv"></output></div>
+      <div class="row"><span></span><button type="button" id="preset0">Centrar transductor</button><span></span></div>
+
+      <h3>Imagen</h3>
+      <div class="row"><label for="gain">Ganancia</label><input type="range" id="gain" min="-30" max="12" step="1"><output id="gainv"></output></div>
+      <div class="row"><label for="dr">Rango dinámico</label><input type="range" id="dr" min="30" max="80" step="1"><output id="drv"></output></div>
+      <div class="row"><label for="dep">Profundidad</label><input type="range" id="dep" min="-4" max="5" step="1"><output id="depv"></output></div>
+      <div class="row"><label>TGC</label><div class="tgc"><input type="range" id="tgc0" min="-12" max="12" aria-label="TGC campo cercano"><input type="range" id="tgc1" min="-12" max="12" aria-label="TGC medio superior"><input type="range" id="tgc2" min="-12" max="12" aria-label="TGC medio inferior"><input type="range" id="tgc3" min="-12" max="12" aria-label="TGC campo lejano"></div><span></span></div>
+
+      <div id="pcolor">
+        <h3>Doppler color</h3>
+        <div class="row"><label for="cscale">Escala</label><input type="range" id="cscale" min="0.3" max="1.0" step="0.01"><output id="cscalev"></output></div>
+        <div class="row"><label for="cgain">Ganancia color</label><input type="range" id="cgain" min="0.1" max="0.65" step="0.01"><output id="cgainv"></output></div>
+      </div>
+      <div id="pspec">
+        <h3>Doppler espectral</h3>
+        <div class="row"><label for="sscale">Escala</label><input type="range" id="sscale" min="0.3" max="2" step="0.05"><output id="sscalev"></output></div>
+        <div class="row"><label for="base">Línea de base</label><input type="range" id="base" min="-0.8" max="0.8" step="0.05"><output id="basev"></output></div>
+        <div class="row" id="anglebox"><label for="angle">Corrección de ángulo</label><input type="range" id="angle" min="-60" max="60" step="1"><output id="anglev"></output></div>
+        <div class="row" id="gatebox"><label for="gate">Volumen de muestra</label><input type="range" id="gate" min="0.1" max="1.0" step="0.05"><output id="gatev"></output></div>
+        <div class="row"><label for="sgain">Ganancia espectral</label><input type="range" id="sgain" min="-30" max="6" step="1"><output id="sgainv"></output></div>
+      </div>
+      <div id="pstrip">
+        <div class="row"><label for="sweep">Velocidad de barrido</label><input type="range" id="sweep" min="25" max="200" step="25"><output id="sweepv"></output></div>
+        <h3>Posición del cursor</h3>
+        <div id="presets"></div>
+      </div>
+
+      <h3>Paciente</h3>
+      <div class="row"><label for="hr">Frecuencia cardíaca</label><input type="range" id="hr" min="48" max="110" step="1"><output id="hrv"></output></div>
+      <div class="chk"><label><input type="checkbox" id="resp"> Respiración</label><label><input type="checkbox" id="labels"> Rótulos</label><label><input type="checkbox" id="segchk"> Segmentación</label></div>
+      <div id="segout" class="tablewrap" hidden></div>
+      <div id="volbox" hidden><div class="bar"><button type="button" id="volbtn">Volúmenes 3D y Simpson</button></div><div id="volout" class="tablewrap"></div></div>
+
+      <h3>Medición</h3>
+      <div class="bar"><div class="seg" id="tool"></div><button type="button" id="freeze" aria-pressed="false">Congelar</button><button type="button" id="autobtn">Medir último latido</button><button type="button" id="clear">Borrar</button></div>
+      <div class="row" id="cinebox" hidden><label for="cine">Cine</label><input type="range" id="cine" min="-3" max="0" step="0.004" value="0"><span></span></div>
+      <p id="auto"></p>
+      <ul id="meas"></ul>
+    </div>
+  </div>
+
+  <h2>Valores del modelo y rangos de referencia</h2>
+  <p class="note">Valores con que está construido el corazón simulado, recalculados con la frecuencia cardíaca elegida. Sirven para comprobar las mediciones que haga en la consola.</p>
+  <div class="tablewrap"><table><thead><tr><th>Parámetro</th><th>Modelo</th><th>Referencia adulto sano</th><th>Fuente</th></tr></thead><tbody id="model"></tbody></table></div>
+
+  <h2>Registros reales: HeartCycle (PhysioNet)</h2>
+  <p class="note">Capturas de pantalla de modo M y Doppler espectral de voluntarios sanos, sincronizadas con ECG. Las marcas verdes son las ondas R; las amarillas y rojas, apertura y cierre aórtico anotados en el estudio. El conjunto no rotula la vista de cada registro, así que la descripción es una interpretación.</p>
+  <div class="seg" id="gsel"></div>
+  <p id="ginfo" class="mut"></p>
+  <div class="scroll"><canvas id="gcv"></canvas></div>
+  <p id="gout" style="color:var(--acc2)"></p>
+
+  <div class="two">
+    <div>
+      <h2>Cine real: CAMUS</h2>
+      <p class="note" id="cinfo"></p>
+      <div class="seg" id="csel"></div>
+      <div class="bar"><button type="button" id="cplay">Pausa</button><button type="button" id="cprev">Cuadro anterior</button><button type="button" id="cnext">Cuadro siguiente</button><label class="chk"><input type="checkbox" id="cgt" checked> Contornos de referencia</label></div>
+      <canvas id="ccv" width="549" height="389" aria-label="Cine apical real de CAMUS"></canvas>
+      <p class="note">Contornos en los cuadros de fin de diástole y fin de sístole: azul, endocardio del VI; amarillo, epicardio; verde, aurícula izquierda. Arrastre sobre la imagen para medir (0,308 mm por píxel).</p>
+      <p id="cout" style="color:var(--acc2)"></p>
+    </div>
+    <div>
+      <h2>Tiempos sistólicos en HeartCycle</h2>
+      <p class="note">106 registros de 17 voluntarios sanos. El simulador usa estas dos rectas para fijar el período preeyectivo (onda R a apertura aórtica) y el tiempo de eyección según la frecuencia cardíaca.</p>
+      <div id="chart"></div>
+      <p class="note">Tiempo de eyección = −1,158 × FC + 347 ms. Período preeyectivo = −0,888 × FC + 119 ms.</p>
+    </div>
+  </div>
+
+  <h2>Estructuras del eco normal y evaluación de 1 a 7</h2>
+  <p class="note">Nota en escala de 1 a 7 (4 = suficiente) sobre cómo el simulador representa hoy cada estructura. Aspecto: cómo se ve en la imagen. Anatomía: forma, tamaño y relación con lo vecino. Física: qué tan bien se origina su imagen (dispersión, reflexión, haz). Movimiento: su cambio a lo largo del ciclo. Doppler: flujo o velocidad tisular asociada. Validación: cuánto se ha comparado con datos reales (guías, HeartCycle, CAMUS, imágenes de referencia). Es una autoevaluación del modelo, no una medición de un panel de expertos.</p>
+  <div class="tablewrap"><table><thead><tr><th>Estructura</th><th>Vistas</th><th>Aspecto</th><th>Anatomía</th><th>Física</th><th>Movimiento</th><th>Doppler</th><th>Validación</th><th>Lo que más falta</th></tr></thead><tbody>
+<tr><td>VI: cavidad y paredes (septo, anterior, lateral, inferior, ápex)</td><td class="src">PLAX, PSAX, apicales, SC</td><td>5</td><td>5</td><td>4</td><td>5</td><td>5</td><td>5</td><td>Engrosamiento segmentario por territorio coronario. Las trabéculas apicales ya están, pero son simples.</td></tr>
+<tr><td>Septo interventricular</td><td class="src">PLAX, PSAX, A4C, SC</td><td>5</td><td>5</td><td>4</td><td>4</td><td>4</td><td>4</td><td>Movimiento septal con la respiración y su curvatura en diástole. El septo basal ya sigue sin escalón hasta la pared anterior de la aorta en PLAX y A5C.</td></tr>
+<tr><td>Músculos papilares y cuerdas</td><td class="src">PSAX MP, A4C, A2C</td><td>4</td><td>4</td><td>3</td><td>3</td><td>—</td><td>2</td><td>Cuerdas finas y su tensión; papilares de forma fija. Ya tienen forma de lágrima, con base ancha unida a la pared y cabeza fina hacia las cuerdas, a la altura del tercio medio.</td></tr>
+<tr><td>Válvula mitral: anillo en silla, valva anterior y posterior</td><td class="src">PLAX, PSAX VM, apicales</td><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>Festones (P1–P3), coaptación con superposición. Ya corregido: el velo posterior nace pegado a la pared posterior, el anterior está en continuidad con la raíz aórtica, y el brillo de los velos depende del ángulo del haz (son casi solo especulares).</td></tr>
+<tr><td>Aurícula izquierda y orejuela</td><td class="src">PLAX, PSAX Ao, apicales</td><td>5</td><td>5</td><td>4</td><td>4</td><td>4</td><td>4</td><td>Trabéculas de la orejuela. La orejuela ya está anterolateral, bajo la AP: se ve en 2 cámaras y no en 4 cámaras. El tamaño cumple las guías (unos 36 a 53 mL en el corazón 3D). Las aurículas nacen del anillo con su mismo diámetro (forma de pera) y se apoyan en la raíz aórtica: en 4 cámaras la AI sigue a la pared del VI y la AD a la del VD sin estrechez. La orejuela es un dedo curvo con cuello angosto y punta roma, que en 2 cámaras asoma junto al anillo lateral.</td></tr>
+<tr><td>Venas pulmonares</td><td class="src">A4C, PSAX Ao</td><td>3</td><td>3</td><td>4</td><td>3</td><td>5</td><td>3</td><td>Solo los segmentos de entrada; sin ramas.</td></tr>
+<tr><td>VD: entrada, cuerpo, ápex y banda moderadora</td><td class="src">PLAX, PSAX, A4C, SC</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>3</td><td>Contracción longitudinal de la pared libre distinta del septo. La trabeculación hacia el ápex ya está, pero es simple. Ahora el VD es más ancho por delante y en PLAX se continúa sin corte con el tracto de salida; la pared libre se acorta más en sístole. El VD se angosta hacia el ápex por delante del septo: en PLAX no llega a la punta y en 3 cámaras ya no se ve. La banda moderadora cruza el tercio apical del septo a la pared libre casi en el plano de 4 cámaras.</td></tr>
+<tr><td>Tracto de salida del VD, válvula pulmonar, AP y ramas</td><td class="src">PSAX Ao, PLAX del TSVD</td><td>3</td><td>4</td><td>4</td><td>3</td><td>5</td><td>3</td><td>Infundíbulo muscular que sube por delante de la raíz aórtica hasta la válvula pulmonar. Bifurcación vista en pocos planos. El eje corto de grandes vasos se giró para mostrar juntos AD, tricúspide, TSVD, válvula pulmonar, tronco de la AP, AI y la Y aórtica; el infundíbulo baja menos que la base en sístole. Falta la bifurcación en el mismo corte.</td></tr>
+<tr><td>Válvula tricúspide (tres valvas)</td><td class="src">A4C, PSAX Ao, SC</td><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>Cuerdas al papilar anterior y al septo. Ya está la valva septal más baja que la mitral, y en sístole el anillo baja más por el lado de la pared libre que por el septal.</td></tr>
+<tr><td>Aurícula derecha, VCI, venas hepáticas, VCS</td><td class="src">A4C, SC, VCI</td><td>4</td><td>4</td><td>4</td><td>4</td><td>5</td><td>4</td><td>Válvula de Eustaquio y red de Chiari ausentes.</td></tr>
+<tr><td>Tabique interauricular y fosa oval</td><td class="src">A4C, SC, PSAX Ao</td><td>5</td><td>4</td><td>4</td><td>3</td><td>—</td><td>3</td><td>Movimiento del tabique con la respiración. Ya es un tabique delgado común, con la fosa oval más delgada y tenue.</td></tr>
+<tr><td>Raíz aórtica: anillo, senos, unión, Ao ascendente; válvula de tres velos</td><td class="src">PLAX, PSAX Ao, A5C, A3C</td><td>4</td><td>4</td><td>4</td><td>4</td><td>5</td><td>3</td><td>Ya tiene el anillo en corona y los velos con brillo según el ángulo del haz; la raíz nace junto al anillo mitral. Los velos se dibujan finos y el corte de eje corto pasa a la altura del cierre, donde se ve la Y de los tres velos en diástole. Faltan velos con grosor variable y las arterias coronarias saliendo de los senos. La 5 cámaras se obtiene inclinando el haz desde la 4 cámaras: TSVI y aorta al centro, con AI y AD a los lados.</td></tr>
+<tr><td>Aorta descendente</td><td class="src">PLAX, A4C, PSAX Ao</td><td>4</td><td>4</td><td>4</td><td>3</td><td>3</td><td>2</td><td>Solo un tubo recto.</td></tr>
+<tr><td>Seno coronario</td><td class="src">A4C posterior, PLAX</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>2</td><td>Desembocadura y válvula de Tebesio.</td></tr>
+<tr><td>Arterias coronarias</td><td class="src">PSAX Ao (vistas dibujadas)</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>1</td><td>Solo en surcos de algunas vistas dibujadas; no están en el corazón 3D.</td></tr>
+<tr><td>Pericardio y grasa epicárdica</td><td class="src">Todas</td><td>4</td><td>3</td><td>4</td><td>3</td><td>—</td><td>3</td><td>Hoja visceral y parietal separadas; líquido fisiológico. Ya no es una línea blanca continua: brilla donde queda perpendicular al haz.</td></tr>
+<tr><td>Pared torácica, pulmón, hígado y diafragma</td><td class="src">Todas, SC, VCI</td><td>4</td><td>3</td><td>3</td><td>2</td><td>—</td><td>3</td><td>Sin costillas ni sombra pulmonar que corte el sector. El tejido vecino ya tiene un brillo cercano al de los ecos reales.</td></tr>
+  </tbody></table></div>
+  <h3>Otras variables</h3>
+  <div class="tablewrap"><table><thead><tr><th>Variable</th><th>Nota</th></tr></thead><tbody>
+<tr><td>Instrumentación: ganancia, TGC, rango dinámico, profundidad, foco</td><td>4</td></tr>
+<tr><td>Artefactos: speckle, reverberación, eco de campo cercano, lóbulos laterales, sombra, anisotropía del miocardio</td><td>5</td></tr>
+<tr><td>Mediciones con calibrador y medición automática del último latido</td><td>5</td></tr>
+<tr><td>Segmentación automática (nuevo)</td><td>4</td></tr>
+<tr><td>Corazón 3D continuo (vista principal)</td><td>5</td></tr>
+  </tbody></table></div>
+  <p class="note">El límite común en Física es que la imagen no resuelve la propagación de la onda: el speckle se forma convolucionando dispersores con un haz modelado, y la atenuación se aproxima con una curva de ganancia. Por eso ninguna estructura pasa de 4 en ese criterio.</p>
+
+  <h2>Corazón 3D y segmentación</h2>
+  <p class="note">Ajuste con ecos reales (19 de diciembre): las imágenes se compararon con los cuadros de CAMUS, midiendo el brillo de cavidad, miocardio y tejido vecino. Por eso el miocardio quedó con un gris medio y grano propio en lugar de un contorno blanco; la sangre tiene un fondo tenue y hay eco de campo cercano hacia el ápex; el pericardio brilla solo donde queda perpendicular al haz; el tejido alrededor del corazón ya no es oscuro; el haz es más ancho en profundidad, y se quitó la sombra en rayas. En el corazón 3D se rehicieron las aurículas (más grandes, con un tabique interauricular común de 2 mm y fosa oval de 1 mm, más tenue), las trabéculas del ápex del VI y del VD, que se mueven con la pared, el pericardio más delgado y las valvas más finas. El corazón 3D pasa a ser la vista principal; las vistas dibujadas siguen disponibles.</p>
+  <p class="note">Con «Corazón 3D (4D)» la imagen deja de salir de vistas dibujadas por separado: hay un solo corazón en tres dimensiones que se mueve en el tiempo con la misma fisiología (volúmenes, desplazamiento de anillos, apertura valvular, flujos), y cada vista es un corte de ese corazón. Por eso inclinar y rotar el transductor cambia el plano de forma continua, en grados, y aparecen cortes intermedios que antes no existían; también se agregaron el apical de 3 cámaras y el eje corto apical. Los techos auriculares, las venas cavas y la aorta descendente quedan fijos mientras los anillos bajan en sístole, así que las aurículas se alargan al llenarse. Doppler color, pulsado, continuo, tisular y modo M funcionan sobre los cortes. Los cortes se calculan una vez por fase del ciclo y se reutilizan, así que el primer latido de cada vista puede verse algo más lento.</p>
+  <p class="note">Segmentación: al marcarla, se rellena con color lo que el algoritmo encontró solo mirando la imagen B (suavizado del speckle, umbral de Otsu de tres clases ajustado por profundidad, cierre y apertura morfológicos, y crecimiento de regiones desde una semilla por cavidad). La semilla de cada cavidad sale de un atlas: la posición esperada en esa vista, tomada del modelo al elegirla; los bordes los decide la imagen. La línea clara es el borde verdadero de la cavidad en el modelo, y la tabla compara las áreas con el índice de Dice (1 = coincidencia perfecta). En pruebas, el Dice quedó en 0,7 a 0,9 en las cavidades grandes; falla sobre todo en el ápex con ruido de campo cercano y donde una pared delgada se pierde. En el corazón 3D, «Volúmenes 3D y Simpson» cuenta los vóxeles del VI, VD y AI en fin de diástole y fin de sístole, y los compara con el Simpson biplano medido en los cortes de 4 y 2 cámaras.</p>
+
+  <h2>Qué incluye y qué falta</h2>
+  <p class="note">La imagen 2D se calcula, no es video: cada vista tiene la geometría con dimensiones normales de las guías, dibujada como estructuras continuas: paredes con grosor propio que se unen en las bisagras valvulares, tabique interauricular con fosa oval más delgada, surcos auriculoventriculares e interventriculares con grasa y su arteria coronaria, pericardio solo en el contorno externo, músculos papilares nacidos de la pared con sus cuerdas, y valvas de largo fijo que giran desde el anillo. El eco se forma sumando dispersores con fase aleatoria, filtrados por un haz cuyo ancho cambia con la profundidad y el foco. Incluye reflexión especular en interfaces perpendiculares, sombra acústica, reverberación y lóbulos laterales. El grano del speckle es más fino en profundidad (eje axial) que de lado, como en un equipo de 2 a 3 MHz. El miocardio devuelve más eco cuando el haz cruza las fibras de frente y menos cuando corre a lo largo de la pared (anisotropía), por eso el septo y la pared lateral se ven más grises en las vistas apicales. El patrón de speckle del miocardio se mueve y se deforma con la pared durante el ciclo, y el de la sangre cambia en cada cuadro. El transductor se puede angular, deslizar, inclinar y rotar; al inclinar o rotar, la imagen pasa gradualmente al plano vecino (por ejemplo, de 4 a 5 cámaras, o entre niveles del eje corto), con volumen parcial entre ambos. En las vistas dibujadas solo se puede pasar entre los planos vecinos definidos; con el corazón 3D el plano se mueve de forma continua. La velocidad tisular solo es fiel cerca de los anillos. El tamaño y la forma del ventrículo derecho en cada vista se contrastaron con ecos reales (cuadros de CAMUS y láminas de referencia de Wikimedia Commons) y con los valores normales de las guías del corazón derecho. Los registros reales son de HeartCycle (modo M y Doppler) y de un paciente de CAMUS (cine apical 2D). Aún no hay patologías.</p>
+
+  <h2>Fuentes</h2>
+  <ul class="refs">
+    <li>Illueca Fernández E, Couceiro R, Abtahi F, et al. HeartCycle: a comprehensive dataset of synchronized impedance cardiography and echocardiography for accurate hemodynamic predictions (versión 1.0.0). PhysioNet, 2025. doi:10.13026/z865-eb23. Licencia ODC-By.</li>
+    <li>Goldberger AL, Amaral LAN, Glass L, et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation 2000;101(23):e215–e220.</li>
+    <li>Leclerc S, Smistad E, Pedrosa J, et al. Deep learning for segmentation using an open large-scale dataset in 2D echocardiography (CAMUS). IEEE Trans Med Imaging 2019;38(9):2198–2210. Licencia CC BY-NC-SA 4.0: uso no comercial, con atribución. Muestra del paciente 1 tomada de una copia pública en GitHub (sgolestanian/usnet).</li>
+    <li>Lang RM, Badano LP, Mor-Avi V, et al. Recommendations for cardiac chamber quantification by echocardiography in adults. J Am Soc Echocardiogr 2015;28:1–39.</li>
+    <li>Nagueh SF, Smiseth OA, Appleton CP, et al. Recommendations for the evaluation of left ventricular diastolic function by echocardiography. J Am Soc Echocardiogr 2016;29:277–314.</li>
+    <li>Rudski LG, Lai WW, Afilalo J, et al. Guidelines for the echocardiographic assessment of the right heart in adults. J Am Soc Echocardiogr 2010;23:685–713.</li>
+    <li>Quiñones MA, Otto CM, Stoddard M, et al. Recommendations for quantification of Doppler echocardiography. J Am Soc Echocardiogr 2002;15:167–184.</li>
+    <li>Lynch PJ, Jaffe CC (Yale University Center for Advanced Instructional Media). Left parasternal long axis, eco y esquema. Wikimedia Commons, licencia CC BY 2.5. Usado solo como referencia visual.</li>
+    <li>CardioNetworks ECHOpedia. Heart normal lpla echo view. Wikimedia Commons, licencia CC BY-SA 3.0. Usado solo como referencia visual.</li>
+    <li>Mitchell C, Rahko PS, Blauwet LA, et al. Guidelines for performing a comprehensive transthoracic echocardiographic examination in adults. J Am Soc Echocardiogr 2019;32:1–64.</li>
+  </ul>
+</main>
+<script src="hcdata.js"></script>
+<script src="phys.js"></script>
+<script src="views.js"></script>
+<script src="model4d.js"></script>
+<script src="engine.js"></script>
+<script src="seg.js"></script>
+<script>
+  window.claude?.hot?.ready ? window.claude.hot.ready(() => { const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s); }) : (() => { const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s); })();
+</script>
+</body>
+</html>
