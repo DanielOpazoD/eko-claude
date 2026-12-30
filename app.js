@@ -506,45 +506,13 @@
 
   // ---------- valores del modelo ----------
   function modelTable() {
-    const P = PHYS.P, C = PHYS.cyc(), k = C.k, n = C.n, DT = PHYS.DT;
-    const teich = d => 7 / (2.4 + d) * d * d * d;
-    const edv = teich(P.lvidd), esv = teich(P.lvids), ef = (edv - esv) / edv * 100;
-    let E = 0, iE = 0, A = 0;
-    const iMVO = Math.round(C.MVO / DT), iA0 = Math.round(C.A0 / DT);
-    for (let i = iMVO; i < iA0; i++) if (k.mit[i] > E) { E = k.mit[i]; iE = i; }
-    for (let i = iA0; i < n; i++) A = Math.max(A, k.mit[i]);
-    let i80 = -1, i40 = -1; for (let i = iE; i < iA0; i++) { if (i80 < 0 && k.mit[i] <= 0.8 * E) i80 = i; if (k.mit[i] <= 0.4 * E) { i40 = i; break; } }
-    const dtE = E / ((k.mit[i80] - k.mit[i40]) / ((i40 - i80) * DT)) * 1000;
-    const minIn = (a, i0, i1) => { let m = 1e9; for (let i = i0; i < i1; i++) m = Math.min(m, a[i]); return m; };
-    const maxIn = (a, i0, i1) => { let m = -1e9; for (let i = i0; i < i1; i++) m = Math.max(m, a[i]); return m; };
-    const eS = -minIn(k.vS, iMVO, iA0) * 100, eL = -minIn(k.vL, iMVO, iA0) * 100, sR = maxIn(k.vR, 0, iMVO) * 100;
-    let vti = 0; for (let i = 0; i < n; i++) vti += k.lvot[i] * DT * 100;
-    const sv = vti * Math.PI * (P.lvot / 2) ** 2;
-    const ee = E * 100 / ((eS + eL) / 2);
-    const rows = [
-      ['Diámetro diastólico VI', fmt(P.lvidd, 1) + ' cm', '4,2–5,8 cm (H) · 3,8–5,2 cm (M)', 'Lang 2015'],
-      ['Diámetro sistólico VI', fmt(P.lvids, 1) + ' cm', '2,5–4,0 cm (H) · 2,2–3,5 cm (M)', 'Lang 2015'],
-      ['Septum / pared posterior (diástole)', fmt(P.ivsd, 1) + ' / ' + fmt(P.pwd, 1) + ' cm', '0,6–1,0 cm (H) · 0,6–0,9 cm (M)', 'Lang 2015'],
-      ['Fracción de eyección (Teichholz)', fmt(ef, 0) + ' %', '52–72 % (H) · 54–74 % (M)', 'Lang 2015'],
-      ['Aurícula izquierda (anteroposterior)', fmt(P.laMax, 1) + ' cm', '3,0–4,0 cm (H) · 2,7–3,8 cm (M)', 'Lang 2015'],
-      ['Tracto de salida VI', fmt(P.lvot, 1) + ' cm', '1,8–2,4 cm', 'Quiñones 2002'],
-      ['ITV del tracto de salida', fmt(vti, 1) + ' cm', '18–22 cm', 'Quiñones 2002'],
-      ['Volumen sistólico / gasto', fmt(sv, 0) + ' ml · ' + fmt(sv * P.hr / 1000, 1) + ' l/min', '60–100 ml', 'Quiñones 2002'],
-      ['Onda E / onda A mitral', fmt(E, 2) + ' / ' + fmt(A, 2) + ' m/s', 'E/A 0,8–2 (según edad)', 'Nagueh 2016'],
-      ['Relación E/A · tiempo de desaceleración', fmt(E / A, 2) + ' · ' + fmt(dtE, 0) + ' ms', 'TD 140–240 ms', 'Nagueh 2016'],
-      ['Tiempo de relajación isovolumétrica', fmt(P.ivrt * 1000, 0) + ' ms', '60–100 ms', 'Nagueh 2016'],
-      ["e′ septal / e′ lateral", fmt(eS, 1) + ' / ' + fmt(eL, 1) + ' cm/s', 'septal ≥ 7 · lateral ≥ 10 cm/s', 'Nagueh 2016'],
-      ["E/e′ promedio", fmt(ee, 1), '≤ 14', 'Nagueh 2016'],
-      ['TAPSE', fmt(P.tapse * 10, 0) + ' mm', '≥ 17 mm', 'Lang 2015 · Rudski 2010'],
-      ["S′ tricuspídeo", fmt(sR, 1) + ' cm/s', '≥ 9,5 cm/s', 'Lang 2015'],
-      ['Velocidad aórtica / pulmonar máx.', fmt(P.avpk, 2) + ' / ' + fmt(P.papk, 2) + ' m/s', '1,0–1,7 / 0,6–0,9 m/s', 'Quiñones 2002'],
-      ['Insuficiencia tricuspídea fisiológica', fmt(P.trv, 1) + ' m/s · PSAP ≈ ' + fmt(4 * P.trv ** 2 + 3, 0) + ' mmHg', '≤ 2,8 m/s', 'Nagueh 2016 · Rudski 2010'],
-      ['Vena cava inferior', fmt(P.ivcExp, 1) + ' cm · colapso ' + fmt((P.ivcExp - P.ivcInsp) / P.ivcExp * 100, 0) + ' %', '≤ 2,1 cm con colapso > 50 %', 'Rudski 2010'],
-      ['Período preeyectivo / eyección (a esta FC)', fmt(C.pep * 1000, 0) + ' / ' + fmt(C.lvet * 1000, 0) + ' ms', 'regresión en 17 voluntarios sanos', 'HeartCycle 2025']
-    ];
-    $('model').innerHTML = rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td><td class="src">${r[3]}</td></tr>`).join('');
+    const rows = REFS.rows(), est = r => r.ok === null ? '—' : r.ok ? 'en rango' : '<strong>fuera de rango</strong>';
+    $('model').innerHTML = rows.map(r => `<tr><th scope="row">${r.n}</th><td>${r.txt}</td><td>${r.ref}</td><td>${est(r)}</td><td class="src">${r.src}</td></tr>`).join('');
+    $('paciente').textContent = 'Paciente simulado: ' + REFS.paciente() + '.';
   }
   modelTable();
+  // las filas que se miden en el corazón 3D (Simpson, aurículas, VD) se calculan por pasos después de la primera imagen
+  if (HAS4D) { const pasos = REFS.pasos3d(); const sig = () => { const f = pasos.shift(); if (f) { f(); setTimeout(sig, 60); } else modelTable(); }; setTimeout(sig, 1200); }
 
   // ---------- bucle ----------
   function frame(now) {

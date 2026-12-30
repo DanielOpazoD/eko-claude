@@ -109,7 +109,10 @@ const HEART4D = (() => {
     g.ivc0 = add(CraF, mul(BODY.inf, 1.5)); g.ivc1 = add(g.ivc0, mul(BODY.inf, 8)); g.ivcR = S.ivc / 2;
     g.svc0 = add(CraF, mul(BODY.sup, 1.5)); g.svc1 = add(g.svc0, mul(BODY.sup, 4.5));
     g.ivcS = add(g.ivc0, mul(BODY.inf, 1.2)); g.svcS = add(g.svc0, mul(BODY.sup, 1.5));
-    g.hv = [add(g.ivc0, mul(BODY.inf, 2.0)), add(add(g.ivc0, mul(BODY.inf, 3.4)), mul(nrm([0.9, 0.2, -0.2]), 4))];
+    // vena hepática: nace en el hígado, por delante y a la derecha de la cava, y desemboca en ella 2 cm bajo la aurícula.
+    // Queda fuera del plano sagital de la cava y entra en él al rotar unos 25° (vista subcostal de venas hepáticas).
+    { const h0 = add(g.ivc0, mul(BODY.inf, 2.0)), u = nrm(add(add(mul(BODY.post, -0.78), mul(BODY.inf, 0.40)), mul(BODY.right, 0.36)));
+      g.hv = [h0, add(h0, mul(u, 4.5))]; }
     g.daoC = add(ClaF, mul(BODY.post, S.la / 2 + 2.0)); g.dao0 = add(g.daoC, mul(BODY.sup, 2.5)); g.dao1 = add(g.daoC, mul(BODY.sup, -11));
     const csPt = (a, dz) => { const d = dirXY(a); return [g.Cm[0] + 2.4 * d[0], g.Cm[1] + 2.4 * d[1], g.ZbL + dz]; };
     g.cs = [csPt(-10, 0.35), csPt(-45, 0.35), csPt(-80, 0.4), csPt(-110, 0.45), [-2.3, -2.2, g.ZbR + 0.65]];
@@ -435,12 +438,14 @@ const HEART4D = (() => {
   // ---------- planos del transductor ----------
   const REF = (() => { const S = { s: -1, T: -1, dS: 0, dL: 0, dR: 0, lvid: 4.8, phi: 1, ivs: 0.9, pw: 0.9, phiR: 1, psi: 0.5, psiR: 0.5, la: 3.0, ivc: 1.8, omv: 0, otv: 0, oav: 0, opv: 0 }; const g = geom(S); gCache = null; return g; })();
   const PLANES = [
-    { id: 'a4c', s: 'A4C', n: 'Apical 4 cámaras' }, { id: 'a5c', s: 'A5C', n: 'Apical 5 cámaras' },
+    { id: 'a4c', s: 'A4C', n: 'Apical 4 cámaras' }, { id: 'a4crv', s: 'A4C VD', n: 'Apical 4 cámaras enfocada en el VD' },
+    { id: 'a4ccs', s: 'A4C seno', n: 'Apical 4 cámaras, angulación posterior (seno coronario)' }, { id: 'a5c', s: 'A5C', n: 'Apical 5 cámaras' },
     { id: 'a2c', s: 'A2C', n: 'Apical 2 cámaras' }, { id: 'a3c', s: 'A3C', n: 'Apical 3 cámaras (eje largo)' },
     { id: 'plax', s: 'PLAX', n: 'Paraesternal eje largo' }, { id: 'psaxav', s: 'PSAX Ao', n: 'Eje corto, nivel aórtico' },
+    { id: 'rvin', s: 'Entrada VD', n: 'Paraesternal, tracto de entrada del VD (foco en tricúspide)' }, { id: 'psaxpa', s: 'PSAX AP', n: 'Eje corto de grandes vasos, foco en pulmonar' },
     { id: 'psaxmv', s: 'PSAX VM', n: 'Eje corto, nivel mitral' }, { id: 'psaxpm', s: 'PSAX MP', n: 'Eje corto, nivel papilares' },
     { id: 'psaxap', s: 'PSAX ápex', n: 'Eje corto, nivel apical' }, { id: 'sc4c', s: 'SC 4C', n: 'Subcostal 4 cámaras' },
-    { id: 'ivc', s: 'VCI', n: 'Subcostal vena cava inferior' }
+    { id: 'ivc', s: 'VCI', n: 'Subcostal vena cava inferior' }, { id: 'schv', s: 'V. hepáticas', n: 'Subcostal venas hepáticas' }
   ];
   function basePose(id) {
     const g = REF, apex = [0.3, 0.1, -0.7];
@@ -450,6 +455,14 @@ const HEART4D = (() => {
     let p;
     switch (id) {
       case 'a4c': p = through(oAp, dirXY(20), add(atria, [0, 0, -2.5])); p.depth = 17; break;
+      // A4C enfocada en el VD (Mukherjee 2025): ápex del VI en el vértice del sector, eje del haz llevado hacia el VD y
+      // plano rotado hasta el mayor diámetro basal del VD sin acortar su eje largo (12° desde el plano de ambos anillos, conservando la aurícula izquierda)
+      case 'a4crv': { const m3 = [g.Cm[0], g.Cm[1], g.ZbS], e0 = nrm(sub(m3, g.Ct));
+        p = through(oAp, e0, add(mix(g.Ct, m3, 0.42), [0, 0, -2.0])); p.e = rotAx(p.e, p.a, -12 * D2R); p.depth = 16; p.hide = { pv: 1 }; break; }
+      // A4C con angulación posterior (Mitchell 2019): el plano baja hacia la cara inferior hasta el surco
+      // auriculoventricular; desaparece la mitral y aparece el seno coronario a lo largo, hasta la AD
+      case 'a4ccs': { const b = basePose('a4c'), t = mix(mix(g.cs[1], g.cs[4], 0.5), mix(g.cs[2], g.cs[3], 0.5), 0.55);
+        p = through(b.o, sub(g.cs[1], g.cs[4]), t); p.depth = 17; p.hide = { pv: 1 }; break; }
       case 'a5c': {
         // 5 cámaras: desde el 4C se inclina el haz hacia anterior (~8°) y se rota ~5°: entra el TSVI con la válvula y la
         // aorta ascendente en el centro, y quedan a los lados la AI (bajo el velo anterior mitral) y la AD
@@ -475,6 +488,21 @@ const HEART4D = (() => {
         const pv = sub(c, mul(a, 6.3)), e3 = rotAx(e2, a, 30 * D2R), a3 = a;
         p = { o: sub(pv, mul(a3, 0.3)), a: a3, e: e3 }; p.depth = 13; p.hide = { vc: 1, pv: 1, laa: 1 }; break;
       }
+      // paraesternal del tracto de entrada del VD (foco en tricúspide): transductor un espacio intercostal más abajo que
+      // el eje corto medio, con el haz dirigido hacia la tricúspide en un plano que contiene el eje de entrada del VD.
+      // El anillo se desplaza dentro del plano: se ven VD, válvula y AD en todo el ciclo, y el chorro tricuspídeo queda
+      // a unos 55° del haz (el Doppler continuo lo subestima; la mejor alineación sigue siendo la apical).
+      // Se rota 8° y se inclina 3,5° desde el plano que pasa por el centro del anillo, para no perder la cavidad del VD en sístole.
+      // El eje corto puro con foco en la tricúspide no sirve en este modelo: el anillo sale del corte en sístole.
+      case 'rvin': { const b = basePose('psaxpm');
+        p = through(add(b.o, [0, 0, -1.2]), [0, 0, 1], add(g.Ct, [0, 0, -1.2]));
+        const pv = add(p.o, mul(p.a, 0.3)), e = rotAx(p.e, p.a, 8 * D2R), a = rotAx(p.a, e, 3.5 * D2R);
+        p = { o: sub(pv, mul(a, 0.3)), a, e }; p.depth = 13; p.hide = { vc: 1, pv: 1, laa: 1 }; break; }
+      // eje corto de grandes vasos con foco en la pulmonar: desde el plano aórtico, 5° de inclinación y el haz angulado 20°
+      // hacia la pulmonar; quedan al centro el tracto de salida del VD, la válvula y el tronco hasta la bifurcación
+      case 'psaxpa': { const b = basePose('psaxav'), pv = add(b.o, mul(b.a, 0.3)), t = -20 * D2R;
+        let a = rotAx(b.a, b.e, -5 * D2R), e = b.e; const n = nrm(cross(e, a)); a = rotAx(a, n, t); e = rotAx(e, n, t);
+        p = { o: sub(pv, mul(a, 0.3)), a, e }; p.depth = 13; p.hide = { vc: 1, pv: 1, laa: 1 }; break; }
       case 'sc4c': {
         const b4 = basePose('a4c'), n4 = nrm(cross(b4.e, b4.a));
         let a = nrm([0.718, 0.261, 0.363]); a = nrm(sub(a, mul(n4, dot(a, n4))));
@@ -488,6 +516,10 @@ const HEART4D = (() => {
         const e = mul(d, -1);
         p = { o: sub(c, mul(a, 8.5)), a, e, sub: true }; p.depth = 16; break;
       }
+      // subcostal de venas hepáticas: el plano de la cava rotado sobre su eje hasta contener la vena hepática,
+      // con el transductor algo más caudal para que el haz quede casi paralelo a la vena (Doppler pulsado)
+      case 'schv': { const d = nrm(sub(g.ivc1, g.ivc0)), u = nrm(sub(g.hv[1], g.hv[0])), a = nrm(mul(sub(u, mul(d, dot(u, d))), -1)), c = add(g.ivc0, mul(d, 2.6));
+        p = { o: sub(c, mul(a, 8.5)), a, e: mul(d, -1), sub: true, hide: { pv: 1 } }; p.depth = 15; break; }
     }
     p.id = id;
     return p;
@@ -511,7 +543,7 @@ const HEART4D = (() => {
   const AN0 = { o: [0, 0], a: 0 };
   function bgAt(P, X, Y) {
     if (!P.sub) return 0;
-    const yd = P.id === 'ivc' ? Math.min(13.5, Math.max(4.6 + 0.035 * X * X, 13.5 - 3.4 * (X - 0.6))) : 6.4 + 0.035 * X * X;
+    const yd = P.id === 'ivc' || P.id === 'schv' ? Math.min(13.5, Math.max(4.6 + 0.035 * X * X, 13.5 - 3.4 * (X - 0.6))) : 6.4 + 0.035 * X * X;
     if (Y < yd - 0.12) return 2;
     if (Y < yd + 0.1) return 3;
     return 0;
@@ -677,11 +709,12 @@ const HEART4D = (() => {
     push('m', 'Valva mitral', add(Cm3, [-0.2, 0.15, -0.4]), 0.9); push('m', 'VI a nivel de cuerdas', [0, 0, 0.78 * L0], 1.2);
     push('m', 'Raíz aórtica', add(g.Ca0, mul(g.ua, 0.8)), 0.9); push('m', 'Anillo tricuspídeo lateral', add(tl, [0, 0, -0.2]), 0.9);
     push('tdi', 'Anillo septal', add(ms, [0, 0, -0.25]), 1.0); push('tdi', 'Anillo lateral', add(ml, [0, 0, -0.25]), 1.0); push('tdi', 'Anillo tricuspídeo lateral', add(tl, [0, 0, -0.25]), 1.0);
+    if (P.id === 'schv') pr.pw.sort((x, y) => (y.n === 'Vena hepática') - (x.n === 'Vena hepática'));
     V.presets = pr;
   }
 
   // rótulos automáticos: centroide de cada clase segmentada en el plano
-  const SHORT = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'Ao', 17: 'AP', 20: 'Ao desc', 19: 'VC', 2: 'Hígado', 18: 'VP' };
+  const SHORT = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'Ao', 17: 'AP', 20: 'Ao desc', 19: 'VC', 2: 'Hígado', 18: 'VP', 21: 'Seno cor.' };
   function autoLabels(V) {
     const G = labelGrid(V), { L, nx, ny, Xm } = G, acc = {};
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = L[j * nx + i]; if (!SHORT[c]) continue; const a = acc[c] || (acc[c] = [0, 0, 0]); a[0] += i; a[1] += j; a[2]++; }

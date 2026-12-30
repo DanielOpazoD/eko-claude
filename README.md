@@ -7,6 +7,7 @@ Abrir `index.html` en un navegador. No necesita servidor ni instalación.
 ## Archivos
 
 - `model4d.js`: corazón 3D (cámaras, válvulas, grandes vasos) y cortes por vista.
+- `ref.js`: paciente simulado y rangos de referencia de las guías; alimenta la tabla de la página y la prueba.
 - `engine.js`: formación de la imagen (speckle, haz, atenuación).
 - `phys.js`: ciclo cardíaco y respiración.
 - `views.js`: vistas dibujadas en 2D.
@@ -14,6 +15,20 @@ Abrir `index.html` en un navegador. No necesita servidor ni instalación.
 - `app.js`: interfaz.
 - `hcdata.js`, `real/`: tiempos y registros de HeartCycle.
 - `camus/`: muestra del paciente 1 de CAMUS.
+- `tests/rangos.js`: prueba automática. `tests/areas.json`: áreas de referencia por corte.
+- `CHANGELOG.md`: cambios por versión.
+
+## Paciente simulado y referencias
+
+El paciente se declara en la primera línea de `ref.js` (por defecto, hombre de 40 años, 175 cm y 72 kg). Los rangos que dependen del sexo o de la edad se eligen solos. Referencias: Lang 2015 (cámaras), Mukherjee 2025 (corazón derecho) y Nagueh 2025 (función diastólica).
+
+## Prueba
+
+Con Node 18 o posterior, sin instalar nada:
+
+    node tests/rangos.js
+
+Comprueba que cada valor del modelo esté dentro de su rango entre 48 y 110 latidos por minuto, que cada corte del corazón 3D muestre sus estructuras y que las áreas por corte no hayan cambiado. Las desviaciones conocidas se listan como aviso. Después de cambiar la anatomía a propósito, `node tests/rangos.js --guardar` vuelve a escribir las áreas de referencia.
 
 ## Datos y licencias
 

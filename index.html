@@ -57,6 +57,8 @@
   #chart .l1 { fill: var(--acc); } #chart .l2 { fill: #e6a96b; }
   .refs li { margin: 4px 0; font-size: 14px; }
   .note { font-size: 14px; color: var(--mut); }
+  .aviso { border: 1px solid var(--line); border-left: 3px solid var(--acc2); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 0 0 14px; font-size: 14px; }
+  .pie { margin-top: 34px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mut); font-size: 13px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -64,6 +66,7 @@
 <main>
   <h1>Simulador ecocardiográfico</h1>
   <p class="sub">Corazón sano en tiempo real. <span id="viewname"></span>. Toque la imagen para colocar el cursor o el volumen de muestra.</p>
+  <p class="aviso"><strong>Uso docente. No es un dispositivo médico.</strong> Las imágenes se calculan a partir de un modelo y no provienen de un paciente; no sirven para diagnosticar ni para decidir tratamientos.</p>
 
   <div class="console">
     <div class="screen"><canvas id="scr" width="960" height="640" aria-label="Pantalla del ecógrafo"></canvas></div>
@@ -122,8 +125,9 @@
   </div>
 
   <h2>Valores del modelo y rangos de referencia</h2>
-  <p class="note">Valores con que está construido el corazón simulado, recalculados con la frecuencia cardíaca elegida. Sirven para comprobar las mediciones que haga en la consola.</p>
-  <div class="tablewrap"><table><thead><tr><th>Parámetro</th><th>Modelo</th><th>Referencia adulto sano</th><th>Fuente</th></tr></thead><tbody id="model"></tbody></table></div>
+  <p class="note">Valores con que está construido el corazón simulado, recalculados con la frecuencia cardíaca elegida. Sirven para comprobar las mediciones que haga en la consola. <span id="paciente"></span> Los rangos que dependen del sexo o de la edad son los de ese paciente.</p>
+  <p class="note">Los volúmenes del VI y la fracción de eyección se miden por Simpson biplano en los cortes de 4 y 2 cámaras del corazón 3D, como recomienda la guía; ya no se usa la fórmula de Teichholz. Las medidas del VD salen del corte apical enfocado en el VD. Estas filas aparecen uno o dos segundos después de abrir la página. Las referencias del corazón derecho y de la función diastólica son las guías de 2025; las filas marcadas «sin reverificar» conservan el rango de la versión anterior, que no se volvió a comprobar en su fuente.</p>
+  <div class="tablewrap"><table><thead><tr><th>Parámetro</th><th>Modelo</th><th>Referencia adulto sano</th><th>Estado</th><th>Fuente</th></tr></thead><tbody id="model"></tbody></table></div>
 
   <h2>Registros reales: HeartCycle (PhysioNet)</h2>
   <p class="note">Capturas de pantalla de modo M y Doppler espectral de voluntarios sanos, sincronizadas con ECG. Las marcas verdes son las ondas R; las amarillas y rojas, apertura y cierre aórtico anotados en el estudio. El conjunto no rotula la vista de cada registro, así que la descripción es una interpretación.</p>
@@ -160,13 +164,13 @@
 <tr><td>Aurícula izquierda y orejuela</td><td class="src">PLAX, PSAX Ao, apicales</td><td>5</td><td>5</td><td>4</td><td>4</td><td>4</td><td>4</td><td>Trabéculas de la orejuela. La orejuela ya está anterolateral, bajo la AP: se ve en 2 cámaras y no en 4 cámaras. El tamaño cumple las guías (unos 36 a 53 mL en el corazón 3D). Las aurículas nacen del anillo con su mismo diámetro (forma de pera) y se apoyan en la raíz aórtica: en 4 cámaras la AI sigue a la pared del VI y la AD a la del VD sin estrechez. La orejuela es un dedo curvo con cuello angosto y punta roma, que en 2 cámaras asoma junto al anillo lateral.</td></tr>
 <tr><td>Venas pulmonares</td><td class="src">A4C, PSAX Ao</td><td>3</td><td>3</td><td>4</td><td>3</td><td>5</td><td>3</td><td>Solo los segmentos de entrada; sin ramas.</td></tr>
 <tr><td>VD: entrada, cuerpo, ápex y banda moderadora</td><td class="src">PLAX, PSAX, A4C, SC</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>3</td><td>Contracción longitudinal de la pared libre distinta del septo. La trabeculación hacia el ápex ya está, pero es simple. Ahora el VD es más ancho por delante y en PLAX se continúa sin corte con el tracto de salida; la pared libre se acorta más en sístole. El VD se angosta hacia el ápex por delante del septo: en PLAX no llega a la punta y en 3 cámaras ya no se ve. La banda moderadora cruza el tercio apical del septo a la pared libre casi en el plano de 4 cámaras.</td></tr>
-<tr><td>Tracto de salida del VD, válvula pulmonar, AP y ramas</td><td class="src">PSAX Ao, PLAX del TSVD</td><td>3</td><td>4</td><td>4</td><td>3</td><td>5</td><td>3</td><td>Infundíbulo muscular que sube por delante de la raíz aórtica hasta la válvula pulmonar. Bifurcación vista en pocos planos. El eje corto de grandes vasos se giró para mostrar juntos AD, tricúspide, TSVD, válvula pulmonar, tronco de la AP, AI y la Y aórtica; el infundíbulo baja menos que la base en sístole. Falta la bifurcación en el mismo corte.</td></tr>
-<tr><td>Válvula tricúspide (tres valvas)</td><td class="src">A4C, PSAX Ao, SC</td><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>Cuerdas al papilar anterior y al septo. Ya está la valva septal más baja que la mitral, y en sístole el anillo baja más por el lado de la pared libre que por el septal.</td></tr>
-<tr><td>Aurícula derecha, VCI, venas hepáticas, VCS</td><td class="src">A4C, SC, VCI</td><td>4</td><td>4</td><td>4</td><td>4</td><td>5</td><td>4</td><td>Válvula de Eustaquio y red de Chiari ausentes.</td></tr>
+<tr><td>Tracto de salida del VD, válvula pulmonar, AP y ramas</td><td class="src">PSAX Ao, PSAX AP, PLAX del TSVD</td><td>3</td><td>4</td><td>4</td><td>3</td><td>5</td><td>3</td><td>Infundíbulo muscular que sube por delante de la raíz aórtica hasta la válvula pulmonar. Bifurcación vista en pocos planos. El eje corto de grandes vasos se giró para mostrar juntos AD, tricúspide, TSVD, válvula pulmonar, tronco de la AP, AI y la Y aórtica; el infundíbulo baja menos que la base en sístole. Falta la bifurcación en el mismo corte.</td></tr>
+<tr><td>Válvula tricúspide (tres valvas)</td><td class="src">A4C, A4C VD, Entrada VD, PSAX Ao, SC</td><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>Cuerdas al papilar anterior y al septo. Ya está la valva septal más baja que la mitral, y en sístole el anillo baja más por el lado de la pared libre que por el septal.</td></tr>
+<tr><td>Aurícula derecha, VCI, venas hepáticas, VCS</td><td class="src">A4C, SC, VCI, V. hepáticas</td><td>4</td><td>4</td><td>4</td><td>4</td><td>5</td><td>4</td><td>Válvula de Eustaquio y red de Chiari ausentes.</td></tr>
 <tr><td>Tabique interauricular y fosa oval</td><td class="src">A4C, SC, PSAX Ao</td><td>5</td><td>4</td><td>4</td><td>3</td><td>—</td><td>3</td><td>Movimiento del tabique con la respiración. Ya es un tabique delgado común, con la fosa oval más delgada y tenue.</td></tr>
 <tr><td>Raíz aórtica: anillo, senos, unión, Ao ascendente; válvula de tres velos</td><td class="src">PLAX, PSAX Ao, A5C, A3C</td><td>4</td><td>4</td><td>4</td><td>4</td><td>5</td><td>3</td><td>Ya tiene el anillo en corona y los velos con brillo según el ángulo del haz; la raíz nace junto al anillo mitral. Los velos se dibujan finos y el corte de eje corto pasa a la altura del cierre, donde se ve la Y de los tres velos en diástole. Faltan velos con grosor variable y las arterias coronarias saliendo de los senos. La 5 cámaras se obtiene inclinando el haz desde la 4 cámaras: TSVI y aorta al centro, con AI y AD a los lados.</td></tr>
 <tr><td>Aorta descendente</td><td class="src">PLAX, A4C, PSAX Ao</td><td>4</td><td>4</td><td>4</td><td>3</td><td>3</td><td>2</td><td>Solo un tubo recto.</td></tr>
-<tr><td>Seno coronario</td><td class="src">A4C posterior, PLAX</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>2</td><td>Desembocadura y válvula de Tebesio.</td></tr>
+<tr><td>Seno coronario</td><td class="src">A4C seno, PLAX</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>2</td><td>Desembocadura y válvula de Tebesio.</td></tr>
 <tr><td>Arterias coronarias</td><td class="src">PSAX Ao (vistas dibujadas)</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>1</td><td>Solo en surcos de algunas vistas dibujadas; no están en el corazón 3D.</td></tr>
 <tr><td>Pericardio y grasa epicárdica</td><td class="src">Todas</td><td>4</td><td>3</td><td>4</td><td>3</td><td>—</td><td>3</td><td>Hoja visceral y parietal separadas; líquido fisiológico. Ya no es una línea blanca continua: brilla donde queda perpendicular al haz.</td></tr>
 <tr><td>Pared torácica, pulmón, hígado y diafragma</td><td class="src">Todas, SC, VCI</td><td>4</td><td>3</td><td>3</td><td>2</td><td>—</td><td>3</td><td>Sin costillas ni sombra pulmonar que corte el sector. El tejido vecino ya tiene un brillo cercano al de los ecos reales.</td></tr>
@@ -182,6 +186,7 @@
   <p class="note">El límite común en Física es que la imagen no resuelve la propagación de la onda: el speckle se forma convolucionando dispersores con un haz modelado, y la atenuación se aproxima con una curva de ganancia. Por eso ninguna estructura pasa de 4 en ese criterio.</p>
 
   <h2>Corazón 3D y segmentación</h2>
+  <p class="note">Versión 12 (30 de diciembre): el corazón 3D suma cinco cortes del protocolo de examen completo, sin anatomía nueva: apical de 4 cámaras enfocado en el VD, apical de 4 cámaras con angulación posterior (seno coronario), paraesternal del tracto de entrada del VD con foco en la tricúspide, eje corto de grandes vasos con foco en la válvula pulmonar y subcostal de venas hepáticas. La vena hepática se reubicó por delante y a la derecha de la cava, de modo que su flujo se aleja del transductor en la ventana subcostal. El eje corto con foco en la tricúspide no se pudo obtener como corte transversal puro, porque en este modelo el anillo sale del plano durante parte del ciclo; el corte de entrada del VD lo reemplaza.</p>
   <p class="note">Ajuste con ecos reales (19 de diciembre): las imágenes se compararon con los cuadros de CAMUS, midiendo el brillo de cavidad, miocardio y tejido vecino. Por eso el miocardio quedó con un gris medio y grano propio en lugar de un contorno blanco; la sangre tiene un fondo tenue y hay eco de campo cercano hacia el ápex; el pericardio brilla solo donde queda perpendicular al haz; el tejido alrededor del corazón ya no es oscuro; el haz es más ancho en profundidad, y se quitó la sombra en rayas. En el corazón 3D se rehicieron las aurículas (más grandes, con un tabique interauricular común de 2 mm y fosa oval de 1 mm, más tenue), las trabéculas del ápex del VI y del VD, que se mueven con la pared, el pericardio más delgado y las valvas más finas. El corazón 3D pasa a ser la vista principal; las vistas dibujadas siguen disponibles.</p>
   <p class="note">Con «Corazón 3D (4D)» la imagen deja de salir de vistas dibujadas por separado: hay un solo corazón en tres dimensiones que se mueve en el tiempo con la misma fisiología (volúmenes, desplazamiento de anillos, apertura valvular, flujos), y cada vista es un corte de ese corazón. Por eso inclinar y rotar el transductor cambia el plano de forma continua, en grados, y aparecen cortes intermedios que antes no existían; también se agregaron el apical de 3 cámaras y el eje corto apical. Los techos auriculares, las venas cavas y la aorta descendente quedan fijos mientras los anillos bajan en sístole, así que las aurículas se alargan al llenarse. Doppler color, pulsado, continuo, tisular y modo M funcionan sobre los cortes. Los cortes se calculan una vez por fase del ciclo y se reutilizan, así que el primer latido de cada vista puede verse algo más lento.</p>
   <p class="note">Segmentación: al marcarla, se rellena con color lo que el algoritmo encontró solo mirando la imagen B (suavizado del speckle, umbral de Otsu de tres clases ajustado por profundidad, cierre y apertura morfológicos, y crecimiento de regiones desde una semilla por cavidad). La semilla de cada cavidad sale de un atlas: la posición esperada en esa vista, tomada del modelo al elegirla; los bordes los decide la imagen. La línea clara es el borde verdadero de la cavidad en el modelo, y la tabla compara las áreas con el índice de Dice (1 = coincidencia perfecta). En pruebas, el Dice quedó en 0,7 a 0,9 en las cavidades grandes; falla sobre todo en el ápex con ruido de campo cercano y donde una pared delgada se pierde. En el corazón 3D, «Volúmenes 3D y Simpson» cuenta los vóxeles del VI, VD y AI en fin de diástole y fin de sístole, y los compara con el Simpson biplano medido en los cortes de 4 y 2 cámaras.</p>
@@ -195,18 +200,22 @@
     <li>Goldberger AL, Amaral LAN, Glass L, et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation 2000;101(23):e215–e220.</li>
     <li>Leclerc S, Smistad E, Pedrosa J, et al. Deep learning for segmentation using an open large-scale dataset in 2D echocardiography (CAMUS). IEEE Trans Med Imaging 2019;38(9):2198–2210. Licencia CC BY-NC-SA 4.0: uso no comercial, con atribución. Muestra del paciente 1 tomada de una copia pública en GitHub (sgolestanian/usnet).</li>
     <li>Lang RM, Badano LP, Mor-Avi V, et al. Recommendations for cardiac chamber quantification by echocardiography in adults. J Am Soc Echocardiogr 2015;28:1–39.</li>
-    <li>Nagueh SF, Smiseth OA, Appleton CP, et al. Recommendations for the evaluation of left ventricular diastolic function by echocardiography. J Am Soc Echocardiogr 2016;29:277–314.</li>
-    <li>Rudski LG, Lai WW, Afilalo J, et al. Guidelines for the echocardiographic assessment of the right heart in adults. J Am Soc Echocardiogr 2010;23:685–713.</li>
-    <li>Quiñones MA, Otto CM, Stoddard M, et al. Recommendations for quantification of Doppler echocardiography. J Am Soc Echocardiogr 2002;15:167–184.</li>
+    <li>Nagueh SF, Sanborn DY, Oh JK, et al. Recommendations for the evaluation of left ventricular diastolic function by echocardiography and for heart failure with preserved ejection fraction diagnosis: an update from the American Society of Echocardiography. J Am Soc Echocardiogr 2025;38(7):537–569. doi:10.1016/j.echo.2025.03.011. Reemplaza a la guía de 2016.</li>
+    <li>Mukherjee M, Rudski LG, Addetia K, et al. Guidelines for the echocardiographic assessment of the right heart in adults and special considerations in pulmonary hypertension: recommendations from the American Society of Echocardiography. J Am Soc Echocardiogr 2025;38(3):141–186. doi:10.1016/j.echo.2025.01.006. Tiene una corrección publicada (2025;38(7):641). Reemplaza a Rudski 2010.</li>
+    <li>Nagueh SF, Smiseth OA, Appleton CP, et al. Recommendations for the evaluation of left ventricular diastolic function by echocardiography. J Am Soc Echocardiogr 2016;29:277–314. Solo para el tiempo de desaceleración y el de relajación isovolumétrica, sin reverificar en la guía de 2025.</li>
+    <li>Quiñones MA, Otto CM, Stoddard M, et al. Recommendations for quantification of Doppler echocardiography. J Am Soc Echocardiogr 2002;15:167–184. No se comprobó si tiene una versión más nueva.</li>
     <li>Lynch PJ, Jaffe CC (Yale University Center for Advanced Instructional Media). Left parasternal long axis, eco y esquema. Wikimedia Commons, licencia CC BY 2.5. Usado solo como referencia visual.</li>
     <li>CardioNetworks ECHOpedia. Heart normal lpla echo view. Wikimedia Commons, licencia CC BY-SA 3.0. Usado solo como referencia visual.</li>
     <li>Mitchell C, Rahko PS, Blauwet LA, et al. Guidelines for performing a comprehensive transthoracic echocardiographic examination in adults. J Am Soc Echocardiogr 2019;32:1–64.</li>
   </ul>
+
+  <p class="pie">Uso docente. No es un dispositivo médico. Datos: HeartCycle (PhysioNet, doi:10.13026/z865-eb23), licencia ODC-By; CAMUS (Leclerc et al., IEEE Trans Med Imaging 2019), licencia CC BY-NC-SA 4.0, uso no comercial con atribución. Rangos de referencia: guías de la American Society of Echocardiography citadas en Fuentes.</p>
 </main>
 <script src="hcdata.js"></script>
 <script src="phys.js"></script>
 <script src="views.js"></script>
 <script src="model4d.js"></script>
+<script src="ref.js"></script>
 <script src="engine.js"></script>
 <script src="seg.js"></script>
 <script>
