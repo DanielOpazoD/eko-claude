@@ -60,14 +60,16 @@ const HEART4D = (() => {
     // mitral y la pared posterior de la aorta se unen por la cortina fibrosa entre los velos no coronario e izquierdo
     { const d = [-0.766, 0.643], D = 2.42; g.Ca0 = [g.Cm[0] + d[0] * D, g.Cm[1] + d[1] * D, g.ZbS + 0.15]; g.dAS = [d[0], d[1], 0]; }
     g.lvo0 = sub(g.Ca0, mul(g.ua, 2.3));
-    g.H0 = 3.0 * (0.48 + 0.52 * S.phiR); g.trv = 0.33 + 0.15 * (1 - S.phiR);
+    // VD: la pared libre se acerca al septo un tercio en sístole y el infundíbulo se contrae otro tanto; con el TAPSE
+    // da un cambio de área de ~54 % en 4 cámaras y una fracción de eyección 3D de ~52 % (antes 67 % y 55 %)
+    g.H0 = 3.0 * (0.68 + 0.32 * S.phiR); g.trv = 0.33 + 0.15 * (1 - S.phiR);
     // aurículas
     // el techo auricular casi no se mueve: el anillo baja en sístole y la aurícula se alarga (llenado auricular)
     // tamaños según guías (AI máx. ~50 mL, mín. ~28 mL; AD algo menor); ambas comparten el tabique interauricular
-    const roofL = L0 + 4.5 - 0.4 * S.dL, roofR = L0 - 0.85 + 4.4 - 0.4 * S.dR;
+    const roofL = L0 + 4.5 - 0.4 * S.dL, roofR = L0 - 0.85 + 4.0 - 0.4 * S.dR;
     g.la = [2.05 + 0.75 * S.psi, S.la / 2 + 0.25, (roofL - g.ZbL) / 2 + 0.05];
     g.Cla = [0.42, -0.85, (roofL + g.ZbL) / 2];
-    g.ra = [1.95 + 0.3 * S.psiR, 1.75 + 0.25 * S.psiR, (roofR - g.ZbR) / 2 + 0.05];
+    g.ra = [1.8 + 0.28 * S.psiR, 1.65 + 0.23 * S.psiR, (roofR - g.ZbR) / 2 + 0.05];
     g.Ct = [-3.81, -1.77, g.ZbR]; g.Rt = 1.5;
     g.Cra = [-3.9, -1.55, (roofR + g.ZbR) / 2];
     // los cuerpos auriculares se apoyan contra la raíz aórtica (la AI justo detrás, la AD a su derecha), de modo que
@@ -86,7 +88,7 @@ const HEART4D = (() => {
     // delante, a la izquierda y más alta que la aórtica; el infundíbulo distal y la válvula pulmonar bajan menos que la
     // base en sístole (anclados al tronco pulmonar)
     g.rvot = [arc(176, 3.3, g.ZbR - 1.3), arc(150, 3.1, g.ZbS - 0.4), arc(122, 2.95, g.ZbS + 0.45 + 0.55 * S.dS), arc(100, 2.85, g.ZbS + 1.1 + 0.7 * S.dS), arc(86, 2.8, g.ZbS + 1.6 + 0.8 * S.dS)];
-    { const k = 0.84 + 0.16 * S.phiR; g.rvotR = [1.25 * k, 1.2 * k, 1.15 * (0.92 + 0.08 * k), 1.1, 1.05]; }
+    { const k = 0.66 + 0.34 * S.phiR; g.rvotR = [1.25 * k, 1.2 * k, 1.15 * (0.92 + 0.08 * k), 1.1, 1.05]; }
     g.Cpv = g.rvot[4]; g.paD = nrm(add(nrm(sub(g.rvot[4], g.rvot[3])), [0.63, 0.16, 0.77]));
     g.Bpa = add(g.Cpv, mul(g.paD, 3.2));
     g.lpa = [g.Bpa, add(g.Bpa, mul(nrm([0.75, -0.55, 0.35]), 2.2))];
@@ -535,7 +537,7 @@ const HEART4D = (() => {
     o = pivot; o = sub(o, mul(a, 0.3));
     if (adj.slide) o = add(o, mul(e, adj.slide));
     const n = nrm(cross(e, a));
-    return { id, o, a, e, n, depth: b.depth, sub: !!b.sub, hide: b.hide || {}, chestT: b.sub ? 0.9 : 1.45 };
+    return { id, o, a, e, n, depth: b.depth, sub: !!b.sub, hide: adj.hide ? Object.assign({}, b.hide, adj.hide) : b.hide || {}, chestT: b.sub ? 0.9 : 1.45 };
   }
 
   // ---------- corte del modelo ----------

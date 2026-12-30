@@ -51,22 +51,39 @@ const REFS = (() => {
     const wd = b => hi[b] > lo[b] ? hi[b] - lo[b] + G.h : 0; let basal = 0; for (let b = 0; b < nb / 3; b++) basal = Math.max(basal, wd(b));
     return { largo: dm, basal, medio: wd(Math.round(nb / 2)), area: cells.length * G.h * G.h };
   }
+  // Método de discos para una aurícula en un corte: eje desde el centro del anillo (B3) hasta el punto más lejano de la
+  // cavidad, 20 discos perpendiculares. Es el método de la guía; el volumen 3D del modelo queda como valor verdadero.
+  function discos(S, id, code, B3) {
+    const V = HEART4D.view(S, id, { hide: { laa: 1, raa: 1, pv: 1 } }), G = HEART4D.labelGrid(V), B = HEART4D.to2(V._pose, B3), cells = [], nb = 20;   // sin orejuelas ni venas, como pide el trazado
+    for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) if (G.L[j * G.nx + i] === code) cells.push([-G.Xm + i * G.h, j * G.h]);
+    if (!cells.length) return null;
+    let A = cells[0], L = 0; for (const c of cells) { const d = Math.hypot(c[0] - B[0], c[1] - B[1]); if (d > L) { L = d; A = c; } }
+    const u = [(A[0] - B[0]) / L, (A[1] - B[1]) / L], w = [-u[1], u[0]], lo = new Float32Array(nb).fill(1e9), hi = new Float32Array(nb).fill(-1e9);
+    for (const c of cells) { const s = (c[0] - B[0]) * u[0] + (c[1] - B[1]) * u[1], t = (c[0] - B[0]) * w[0] + (c[1] - B[1]) * w[1], b = Math.max(0, Math.min(nb - 1, Math.floor(s / L * nb))); if (t < lo[b]) lo[b] = t; if (t > hi[b]) hi[b] = t; }
+    const D = Array.from(lo, (l, b) => hi[b] > l ? hi[b] - l + G.h : 0);
+    return { L, D, area: cells.length * G.h * G.h };
+  }
+  const volDiscos = (a, b) => { if (!a) return NaN; const L = b ? Math.min(a.L, b.L) : a.L; let v = 0; for (let k = 0; k < 20; k++) v += Math.PI / 4 * a.D[k] * (b ? b.D[k] : a.D[k]) * L / 20; return v; };
   // Se calcula por pasos para que la página pueda repartirlos entre cuadros; modelo3d() los corre todos de una vez.
   let M3 = null;
   function pasos3d() {
     if (M3 || typeof HEART4D === 'undefined') return [];
     const P = PHYS.P, m = {}, sinResp = f => () => { const r = P.resp; P.resp = false; try { f(); } finally { P.resp = r; } };   // fin de espiración
-    let ed, es, edR, esR;
+    let ed, es, edR, esR, aiM, adM;
     const fases = () => {
       if (ed) return; const C = PHYS.cyc(), k = C.k; let dI = 0, sI = 0, dD = 0, sD = 0;
-      for (let i = 0; i < C.n; i++) { if (k.phi[i] > k.phi[dI]) dI = i; if (k.phi[i] < k.phi[sI]) sI = i; if (k.phiR[i] > k.phiR[dD]) dD = i; if (k.phiR[i] < k.phiR[sD]) sD = i; }
+      let aI = 0, aD = 0;
+      for (let i = 0; i < C.n; i++) { if (k.phi[i] > k.phi[dI]) dI = i; if (k.phi[i] < k.phi[sI]) sI = i; if (k.phiR[i] > k.phiR[dD]) dD = i; if (k.phiR[i] < k.phiR[sD]) sD = i; if (k.psi[i] > k.psi[aI]) aI = i; if (k.psiR[i] > k.psiR[aD]) aD = i; }
       ed = PHYS.state(dI * PHYS.DT); es = PHYS.state(sI * PHYS.DT); edR = PHYS.state(dD * PHYS.DT); esR = PHYS.state(sD * PHYS.DT);
+      aiM = PHYS.state(aI * PHYS.DT); adM = PHYS.state(aD * PHYS.DT);   // volumen auricular máximo, justo antes de abrir la válvula AV
     };
     return [
       () => { fases(); m.vtd = HEART4D.simpson(HEART4D.disks(ed, 'a4c'), HEART4D.disks(ed, 'a2c')); },
       () => { fases(); m.vts = HEART4D.simpson(HEART4D.disks(es, 'a4c'), HEART4D.disks(es, 'a2c')); m.fe = 100 * (m.vtd - m.vts) / m.vtd; },
-      () => { fases(); m.ai = HEART4D.volume(es, [14], [-2.8, 3.6, -3, 4.6, 5.4, 13.2]); },
-      () => { fases(); m.ad = HEART4D.volume(es, [15], [-6.8, 0, -4.4, 2.4, 4, 12]); m.adArea = HEART4D.planeMask(es, 'a4c', 15).area; },
+      () => { fases(); const g = HEART4D.geom(aiM), B = [g.Cm[0], g.Cm[1], (g.ZbS + g.ZbL) / 2];
+        m.ai = HEART4D.volume(aiM, [14], [-2.8, 3.6, -3, 4.6, 5.4, 13.2]); m.aiD = volDiscos(discos(aiM, 'a4c', 14, B), discos(aiM, 'a2c', 14, B)); },
+      () => { fases(); const g = HEART4D.geom(adM), d = discos(adM, 'a4c', 15, g.Ct);
+        m.ad = HEART4D.volume(adM, [15], [-6.8, 0, -4.4, 2.4, 4, 12]); m.adD = volDiscos(d); m.adArea = d.area; },
       () => { fases(); const rd = vd(edR, 'a4crv'), rs = vd(esR, 'a4crv'); m.vdBasal = rd.basal; m.vdMedio = rd.medio; m.vdLargo = rd.largo; m.caf = 100 * (rd.area - rs.area) / rd.area; M3 = m; }
     ].map(sinResp);
   }
@@ -90,7 +107,7 @@ const REFS = (() => {
       R('vts', 'Volumen sistólico final VI (Simpson biplano)', [m.vts], fmt(m.vts, 0) + ' ml', [sexo(bt(21, 61, 0, 'ml'), bt(14, 42, 0, 'ml'))], SRC.lang),
       R('fe', 'Fracción de eyección (Simpson biplano)', [m.fe], fmt(m.fe, 0) + ' %', [sexo(bt(52, 72, 0, '%'), bt(54, 74, 0, '%'))], SRC.lang));
     out.push(R('ai', 'Aurícula izquierda (anteroposterior)', [P.laMax], fmt(P.laMax, 1) + ' cm', [sexo(bt(3.0, 4.0, 1, 'cm'), bt(2.7, 3.8, 1, 'cm'))], SRC.lang));
-    if (m) out.push(R('aivi', 'Volumen AI indexado (volumen 3D del modelo)', [m.ai / bsa], fmt(m.ai / bsa, 0) + ' ml/m²', [le(34, 0, 'ml/m²')], SRC.lang));
+    if (m) out.push(R('aivi', 'Volumen AI indexado (discos biplano)', [m.aiD / bsa], fmt(m.aiD / bsa, 0) + ' ml/m² · 3D ' + fmt(m.ai / bsa, 0), [le(34, 0, 'ml/m²')], SRC.lang));
     out.push(
       R('tsvi', 'Tracto de salida VI', [P.lvot], fmt(P.lvot, 1) + ' cm', [bt(1.8, 2.4, 1, 'cm')], SRC.qui),
       R('itv', 'ITV del tracto de salida', [D.vti], fmt(D.vti, 1) + ' cm', [bt(18, 22, 0, 'cm')], SRC.qui),
@@ -108,7 +125,7 @@ const REFS = (() => {
       R('vd', 'VD basal / medio (A4C enfocada en el VD)', [m.vdBasal, m.vdMedio], fmt(m.vdBasal, 1) + ' / ' + fmt(m.vdMedio, 1) + ' cm', [lt(4.1, 1, 'cm'), lt(3.5, 1, 'cm')], SRC.muk, 'basal < 4,1 cm · medio < 3,5 cm'),
       R('caf', 'Cambio de área fraccional del VD', [m.caf], fmt(m.caf, 0) + ' %', [gt(35, 0, '%')], SRC.muk),
       R('adA', 'Área de la aurícula derecha (A4C)', [m.adArea], fmt(m.adArea, 1) + ' cm²', [lt(19, 0, 'cm²')], SRC.muk),
-      R('adV', 'Volumen AD indexado (volumen 3D del modelo)', [m.ad / bsa], fmt(m.ad / bsa, 0) + ' ml/m²', [lt(30, 0, 'ml/m²')], SRC.muk, '< 30 ml/m² (la guía lo mide por discos en un plano)'));
+      R('adV', 'Volumen AD indexado (discos en A4C)', [m.adD / bsa], fmt(m.adD / bsa, 0) + ' ml/m² · 3D ' + fmt(m.ad / bsa, 0), [lt(30, 0, 'ml/m²')], SRC.muk));
     out.push(
       R('vel', 'Velocidad aórtica / pulmonar máx.', [P.avpk, P.papk], fmt(P.avpk, 2) + ' / ' + fmt(P.papk, 2) + ' m/s', [bt(1.0, 1.7, 1, 'm/s'), bt(0.6, 0.9, 1, 'm/s')], SRC.qui, '1,0–1,7 / 0,6–0,9 m/s'),
       R('it', 'Insuficiencia tricuspídea fisiológica', [P.trv], fmt(P.trv, 1) + ' m/s · PSAP ≈ ' + fmt(4 * P.trv ** 2 + 3, 0) + ' mmHg', [lt(2.8, 1, 'm/s')], SRC.muk + ' · ' + SRC.nag),
@@ -117,5 +134,5 @@ const REFS = (() => {
     return out;
   }
   const paciente = () => (PATIENT.sexo === 'M' ? 'mujer' : 'hombre') + ' de ' + PATIENT.edad + ' años, ' + PATIENT.talla + ' cm, ' + PATIENT.peso + ' kg, superficie corporal ' + fmt(sc(), 2) + ' m²';
-  return { PATIENT, SRC, sc, paciente, doppler, pasos3d, modelo3d, rows, vd };
+  return { PATIENT, SRC, sc, paciente, doppler, pasos3d, modelo3d, rows, vd, discos, volDiscos };
 })();

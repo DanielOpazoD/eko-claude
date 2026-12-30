@@ -7,7 +7,7 @@ const PHYS = (() => {
   const P = {
     hr: 68, resp: true, tr: true,
     lvidd: 4.8, lvids: 3.1, ivsd: 0.9, pwd: 0.9, laMax: 3.4, laMin: 2.7,
-    ao: 3.2, lvot: 2.2, E: 0.80, A: 0.55, dias: 0.08, sv: 66,
+    ao: 3.2, lvot: 2.1, E: 0.80, A: 0.55, dias: 0.08, sv: 66,
     avpk: 1.30, papk: 0.85, eT: 0.55, aT: 0.40, trv: 2.2,
     mapseS: 1.35, mapseL: 1.85, tapse: 2.3, ivcExp: 1.8, ivcInsp: 0.8, ivrt: 0.08,
     respPeriod: 4.0

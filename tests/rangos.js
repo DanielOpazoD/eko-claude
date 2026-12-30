@@ -19,11 +19,8 @@ const falla = t => { fallas++; console.log('  FALLA  ' + t); };
 const aviso = t => console.log('  aviso  ' + t);
 
 // Desviaciones conocidas: quedan a la vista en la tabla y aquí, y no detienen la prueba mientras no cambien.
-// Si una de ellas vuelve a estar en rango, la prueba pide quitarla de esta lista.
-const CONOCIDAS = {
-  itv: 'ITV del tracto de salida bajo 18 cm: sale de dividir el volumen sistólico (66 ml) por el área del tracto de salida (2,2 cm de diámetro)',
-  adV: 'volumen de la aurícula derecha sobre 30 ml/m²: aquí es el volumen 3D completo y la guía lo mide por discos en un plano'
-};
+// Si una de ellas vuelve a estar en rango, la prueba pide quitarla de esta lista. Hoy no hay ninguna.
+const CONOCIDAS = {};
 
 // ---------- 1. rangos ----------
 console.log('Paciente simulado: ' + REFS.paciente());
@@ -49,7 +46,9 @@ for (const r of filas) {
 }
 const conRango = filas.filter(r => r.ok !== null).length;
 console.log('  ' + filas.length + ' filas, ' + conRango + ' con rango, ' + Object.keys(fuera).length + ' fuera de rango');
-{ const m = REFS.modelo3d(); if (m.caf > 60) aviso('cambio de área fraccional del VD de ' + m.caf.toFixed(0) + ' %: cumple la guía (> 35 %) pero es más alto que lo habitual en un corazón sano'); }
+{ const m = REFS.modelo3d(); if (m.caf > 60) falla('cambio de área fraccional del VD de ' + m.caf.toFixed(0) + ' %: cumple la guía (> 35 %) pero es más alto que lo habitual en un corazón sano');
+  // el método de la guía (discos) no debe alejarse del volumen verdadero del modelo
+  for (const [n, d, v] of [['AI', m.aiD, m.ai], ['AD', m.adD, m.ad]]) { const e = 100 * (d - v) / v; if (Math.abs(e) > 20) falla('volumen de ' + n + ' por discos ' + d.toFixed(0) + ' ml frente a ' + v.toFixed(0) + ' ml en 3D (' + e.toFixed(0) + ' %)'); else console.log('  volumen de ' + n + ': discos ' + d.toFixed(0) + ' ml, 3D ' + v.toFixed(0) + ' ml (' + (e > 0 ? '+' : '') + e.toFixed(0) + ' %)'); } }
 // el mismo modelo con rangos de mujer, solo como información
 { const s0 = REFS.PATIENT.sexo; REFS.PATIENT.sexo = s0 === 'M' ? 'H' : 'M';
   const otras = REFS.rows().filter(r => r.ok === false && !CONOCIDAS[r.id]).map(r => r.n);

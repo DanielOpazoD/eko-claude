@@ -26,9 +26,10 @@ Referencias y tabla de valores:
 
 Prueba automática (`tests/rangos.js`) y lo que encontró:
 
-- ITV del tracto de salida de 17,4 cm, bajo el rango de 18 a 22 cm que la propia tabla citaba. Sale de un volumen sistólico de 66 ml con un tracto de salida de 2,2 cm. Sin corregir.
-- Volumen de la aurícula derecha de 32 ml/m² como volumen 3D, sobre el límite de 30 ml/m² que la guía define para el método de discos en un plano. Sin corregir.
-- Cambio de área fraccional del VD de 67 %: cumple la guía (más de 35 %), pero es alto para un corazón sano. Sin corregir.
+- ITV del tracto de salida de 17,4 cm, bajo el rango de 18 a 22 cm que la propia tabla citaba. Corregido: el tracto de salida pasa de 2,2 a 2,1 cm (el del corazón 3D mide entre 2,0 y 2,2) y el ITV queda en 19,1 cm con el mismo volumen sistólico de 66 ml.
+- Volumen de la aurícula derecha de 32 ml/m², sobre el límite de 30 ml/m². Corregido: la aurícula derecha es algo más chica (área de 16,5 cm² en 4 cámaras, antes 18,5; largo de 5,1 cm, antes 5,5) y el volumen se mide por discos en un plano, como la guía: 23 ml/m². El volumen 3D verdadero, 27 ml/m², se muestra al lado.
+- Cambio de área fraccional del VD de 67 %, alto para un corazón sano. Corregido: la pared libre se acerca menos al septo y el infundíbulo se contrae más; queda en 54 %, con fracción de eyección 3D del VD de 52 % (107 y 51 ml).
+- El volumen de la aurícula izquierda también se mide ahora con el método de la guía (discos biplano, sin orejuela ni venas pulmonares): 26 ml/m², con el volumen 3D al lado. La prueba falla si discos y 3D se separan más de 20 %.
 - Con frecuencia sobre 90 por minuto las ondas E y A se fusionan; la tabla lo indica y no evalúa E/A ni el tiempo de desaceleración.
 
 Sin reverificar en su fuente:
