@@ -1,0 +1,23 @@
+# Corre las pruebas del simulador en cada cambio. No instalan nada: solo necesitan Node.
+name: Pruebas
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Rangos de referencia y cortes
+        run: node tests/rangos.js
+      - name: Mediciones sobre la imagen
+        run: |
+          node tests/mediciones.js
+          node tests/mediciones.js --fc=55
+          node tests/mediciones.js --fc=95
