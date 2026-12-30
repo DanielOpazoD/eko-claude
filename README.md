@@ -15,7 +15,8 @@ Abrir `index.html` en un navegador. No necesita servidor ni instalación.
 - `app.js`: interfaz.
 - `hcdata.js`, `real/`: tiempos y registros de HeartCycle.
 - `camus/`: muestra del paciente 1 de CAMUS.
-- `tests/rangos.js`: prueba automática. `tests/areas.json`: áreas de referencia por corte.
+- `tests/rangos.js`: prueba de rangos y de cortes. `tests/areas.json`: áreas de referencia por corte.
+- `tests/mediciones.js`: prueba de mediciones sobre la imagen.
 - `CHANGELOG.md`: cambios por versión.
 
 ## Paciente simulado y referencias
@@ -27,8 +28,11 @@ El paciente se declara en la primera línea de `ref.js` (por defecto, hombre de 
 Con Node 18 o posterior, sin instalar nada:
 
     node tests/rangos.js
+    node tests/mediciones.js
 
 Comprueba que cada valor del modelo esté dentro de su rango entre 48 y 110 latidos por minuto, que cada corte del corazón 3D muestre sus estructuras y que las áreas por corte no hayan cambiado. Las desviaciones conocidas se listan como aviso. Después de cambiar la anatomía a propósito, `node tests/rangos.js --guardar` vuelve a escribir las áreas de referencia.
+
+La segunda mide sobre la imagen como en la consola (Doppler pulsado, continuo y tisular en el cursor sugerido, y modo M) y falla si una medición se aleja más de 10 % del valor de la tabla. `node tests/mediciones.js --fc=80` la repite a otra frecuencia. En GitHub, `.github/workflows/pruebas.yml` corre ambas pruebas en cada cambio.
 
 ## Datos y licencias
 

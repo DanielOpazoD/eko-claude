@@ -224,7 +224,8 @@ const ENGINE = (() => {
         } else {
           const d = Math.hypot(rx, ry);
           if (d < f.rc) {
-            const g = 1 - sm((d - 0.6 * f.rc) / (0.4 * f.rc)), m = v * f.w * f.w / (f.w * f.w + d * d) * g;
+            // f.dp: tramo aguas arriba con flujo en tapón (tracto de salida), donde la velocidad aún no decae
+            const dq = f.dp ? Math.max(0, d - f.dp) : d, g = 1 - sm((d - 0.6 * f.rc) / (0.4 * f.rc)), m = v * f.w * f.w / (f.w * f.w + dq * dq) * g;
             vx -= m * rx / (d || 1); vy -= m * ry / (d || 1);
           }
         }
@@ -243,12 +244,23 @@ const ENGINE = (() => {
     out[0] = vx; out[1] = vy; return out;
   }
   function tissueVel(V, S, x, y, out) {
-    let vx = 0, vy = 0;
+    let vx = 0, vy = 0, ax = 0, ay = 0, sw = 0;
     for (const t of V.tissue) {
-      const dx = x - t.h[0], dy = y - t.h[1], w = Math.exp(-(dx * dx + dy * dy) / (2 * 1.3 * 1.3)), v = S[t.key] || 0;
-      vx -= w * t.u[0] * v; vy -= w * t.u[1] * v;
+      const dx = x - t.h[0], dy = y - t.h[1], v = S[t.key] || 0;
+      if (t.ax) {
+        // fuente anular (corazón 3D): el segmento basal se mueve con su anillo, así que el peso es parejo a lo largo del
+        // eje largo (±1,6 cm) y estrecho a través de la pared; lejos del anillo la velocidad cae hacia la punta
+        const da = Math.max(0, Math.abs(dx * t.ax[0] + dy * t.ax[1]) - 1.6), dc = Math.max(0, Math.abs(dx * t.ax[1] - dy * t.ax[0]) - 0.6);
+        const w = t.k * Math.exp(-(da * da) / 2 - (dc * dc) / 0.72);
+        ax -= w * t.u[0] * v; ay -= w * t.u[1] * v; sw += w;
+      } else {
+        const w = Math.exp(-(dx * dx + dy * dy) / (2 * 1.3 * 1.3));
+        vx -= w * t.u[0] * v; vy -= w * t.u[1] * v;
+      }
     }
-    out[0] = vx; out[1] = vy; return out;
+    // donde se solapan dos anillos se promedia, no se suma
+    if (sw > 1) { ax /= sw; ay /= sw; }
+    out[0] = vx + ax; out[1] = vy + ay; return out;
   }
 
   // ---------- B-mode polar ----------
@@ -503,7 +515,7 @@ const ENGINE = (() => {
     const dx = Math.sin(th), dy = Math.cos(th), vmax = P.snyq * (1 + P.base), vmin = -P.snyq * (1 - P.base);
     const span = vmax - vmin, cosA = Math.cos(P.angle * Math.PI / 180) || 1;
     out.fill(0);
-    let aliasV = 0, bP = 0, bN = 0;
+    let aliasV = 0, bP = 0, bN = 0, tP = 0, tN = 0;
     const add = (v, w, sig, blood) => {
       if (blood && w >= 0.4) {
         if (Math.abs(v) + sig > P.snyq * 1.02 && kind !== 'cw') aliasV = Math.max(aliasV, Math.abs(v));
@@ -527,6 +539,7 @@ const ENGINE = (() => {
         tissueVel(V, S, x, y, vtmp);
         const v = -(vtmp[0] * dx + vtmp[1] * dy) / cosA;
         add(v, q.amp * 12, 0.004 + 0.07 * Math.abs(v));
+        if (v > tP) tP = v; if (v < tN) tN = v;
         continue;
       }
       if (!q.reg) {
@@ -567,7 +580,10 @@ const ENGINE = (() => {
       const e = -0.5 * (Math.log(Math.random()) + Math.log(Math.random()));
       out[j] = out[j] * e + 0.0015 * -Math.log(Math.random());
     }
+    // la envolvente que se mide es la velocidad del flujo (o del tejido, en Doppler tisular: velocidad modal), no el borde
+    // de la banda ensanchada
     if (kind !== 'tdi') { eP = bP > wall * 1.5 ? bP : 0; eN = bN < -wall * 1.5 ? bN : 0; }
+    else { eP = tP > 0.01 ? tP : 0; eN = tN < -0.01 ? tN : 0; }
     out.envP = eP; out.envN = eN; out.alias = aliasV;
     return out;
   }
