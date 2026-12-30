@@ -16,6 +16,8 @@ jobs:
           node-version: 20
       - name: Rangos de referencia y cortes
         run: node tests/rangos.js
+      - name: Estabilidad del motor de imagen
+        run: node tests/estable.js
       - name: Mediciones sobre la imagen
         run: |
           node tests/mediciones.js

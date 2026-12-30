@@ -10,35 +10,58 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 1320px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 4px 0 2px; }
   h2 { font-size: 18px; font-weight: 600; margin: 34px 0 8px; }
   h3 { font-size: 14px; font-weight: 600; margin: 14px 0 6px; color: var(--mut); }
   p { margin: 6px 0; }
   .mut { color: var(--mut); }
   .sub { color: var(--mut); margin-bottom: 14px; }
-  .console { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 2px 0 8px; }
+  .top h1 { margin: 0; }
+  .console { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 12px; align-items: start; }
   @media (max-width: 980px) { .console { grid-template-columns: 1fr; } }
+  .stage { display: grid; gap: 8px; min-width: 0; }
   .screen { background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   canvas#scr { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { font: inherit; font-size: 14px; color: var(--tx); background: #2a2e33; border: 1px solid #3a4047; border-radius: 6px; min-height: 44px; padding: 6px 11px; cursor: pointer; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+  .panel h3 { font-size: 12px; margin: 4px 0 2px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  button { font: inherit; font-size: 13px; color: var(--tx); background: #2a2e33; border: 1px solid #3a4047; border-radius: 6px; min-height: 30px; padding: 3px 9px; cursor: pointer; }
   button:hover { background: #32373d; }
   button[aria-pressed="true"] { background: #2d4a44; border-color: var(--acc); color: #fff; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-  .row { display: grid; grid-template-columns: 116px 1fr 74px; gap: 8px; align-items: center; min-height: 40px; }
-  .row label { font-size: 14px; color: var(--mut); }
-  .row output { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; height: 32px; accent-color: var(--acc); }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  button.ic { width: 34px; min-height: 34px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+  button.ic svg { width: 14px; height: 14px; fill: currentColor; }
+  @media (pointer: coarse) { button { min-height: 44px; padding: 6px 11px; } button.ic { width: 44px; min-height: 44px; } }
+  .transport { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .transport input[type=range] { flex: 1; min-width: 60px; }
+  #speed { flex: none; flex-wrap: nowrap; }
+  .transport output { font-size: 12px; color: var(--mut); min-width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+  .tog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); min-height: 30px; cursor: pointer; }
+  .tog input { width: 16px; height: 16px; accent-color: var(--acc); }
+  .grp { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 6px; align-items: start; }
+  .grp > span { font-size: 12px; color: var(--mut); padding-top: 6px; }
+  #views { display: grid; gap: 6px; }
+  details { border-top: 1px solid var(--line); padding-top: 6px; }
+  summary { cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 13px; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ""; width: 0; height: 0; border-left: 5px solid var(--mut); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  .sum { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
+  .row { display: grid; grid-template-columns: 96px 1fr 62px; gap: 6px; align-items: center; min-height: 30px; }
+  .row label { font-size: 13px; color: var(--mut); line-height: 1.2; }
+  .row output { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 22px; accent-color: var(--acc); }
   .tgc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .tgc input { width: 100%; }
-  .chk { display: flex; gap: 18px; margin: 8px 0; }
-  .chk label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
-  .chk input { width: 20px; height: 20px; accent-color: var(--acc); }
-  #presets { display: flex; flex-wrap: wrap; gap: 6px; }
-  #meas { margin: 6px 0; padding-left: 18px; font-size: 14px; }
-  #auto { font-size: 14px; color: var(--acc2); min-height: 20px; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  #presets { display: flex; flex-wrap: wrap; gap: 4px; }
+  #meas { margin: 0; padding-left: 18px; font-size: 13px; }
+  #auto { font-size: 13px; color: var(--acc2); margin: 0; }
+  #auto:empty { display: none; }
+  .keys { font-size: 12px; color: var(--mut); margin: 0; border-top: 1px solid var(--line); padding-top: 6px; }
+  @media (pointer: coarse) { .keys { display: none; } }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
   table { border-collapse: collapse; width: 100%; font-size: 14px; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   thead th { color: var(--mut); font-weight: 600; }
@@ -57,39 +80,41 @@
   #chart .l1 { fill: var(--acc); } #chart .l2 { fill: #e6a96b; }
   .refs li { margin: 4px 0; font-size: 14px; }
   .note { font-size: 14px; color: var(--mut); }
-  .aviso { border: 1px solid var(--line); border-left: 3px solid var(--acc2); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 0 0 14px; font-size: 14px; }
+  .aviso { border: 1px solid var(--line); border-left: 3px solid var(--acc2); background: var(--panel); border-radius: 6px; padding: 5px 10px; margin: 0 0 10px; font-size: 13px; }
   .pie { margin-top: 34px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mut); font-size: 13px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Simulador ecocardiográfico</h1>
-  <p class="sub">Corazón sano en tiempo real. <span id="viewname"></span>. Toque la imagen para colocar el cursor o el volumen de muestra.</p>
+  <header class="top"><h1>Simulador ecocardiográfico</h1><span class="mut" id="viewname"></span></header>
   <p class="aviso"><strong>Uso docente. No es un dispositivo médico.</strong> Las imágenes se calculan a partir de un modelo y no provienen de un paciente; no sirven para diagnosticar ni para decidir tratamientos.</p>
 
   <div class="console">
-    <div class="screen"><canvas id="scr" width="960" height="640" aria-label="Pantalla del ecógrafo"></canvas></div>
+    <div class="stage">
+      <div class="screen"><canvas id="scr" width="960" height="640" aria-label="Pantalla del ecógrafo"></canvas></div>
+      <div class="transport" role="group" aria-label="Reproducción">
+        <button type="button" class="ic" id="stepb" title="Cuadro anterior (flecha izquierda)" aria-label="Cuadro anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2.2" height="10"/><path d="M14 3v10L5.5 8z"/></svg></button>
+        <button type="button" class="ic" id="play" title="Pausa (barra espaciadora)" aria-label="Pausa"></button>
+        <button type="button" class="ic" id="stepf" title="Cuadro siguiente (flecha derecha)" aria-label="Cuadro siguiente"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3v10l8.5-5z"/><rect x="11.8" y="3" width="2.2" height="10"/></svg></button>
+        <input type="range" id="cine" min="-3" max="0" step="0.01" value="0" aria-label="Cine: retroceder hasta 3 segundos">
+        <output id="cinev" for="cine"></output>
+        <div class="seg" id="speed" role="group" aria-label="Velocidad de reproducción"></div>
+      </div>
+      <div class="tools">
+        <div class="seg" id="tool"></div>
+        <button type="button" id="autobtn">Medir último latido</button>
+        <button type="button" id="clear">Borrar</button>
+        <label class="tog"><input type="checkbox" id="labels"> Rótulos</label>
+        <label class="tog"><input type="checkbox" id="segchk"> Segmentación</label>
+      </div>
+      <p id="auto"></p>
+      <ul id="meas"></ul>
+      <div id="segout" class="tablewrap" hidden></div>
+    </div>
     <div class="panel">
-      <div id="srcbox"><h3>Origen de la imagen</h3>
-      <div class="seg" id="src"></div></div>
-      <h3>Vista</h3>
-      <div class="seg" id="views"></div>
-      <h3>Modo</h3>
-      <div class="seg" id="modes"></div>
-
-      <h3>Transductor</h3>
-      <div class="row"><label for="pang">Angulación en el plano</label><input type="range" id="pang" min="-20" max="20" step="1"><output id="pangv"></output></div>
-      <div class="row"><label for="pslide">Deslizar</label><input type="range" id="pslide" min="-2" max="2" step="0.1"><output id="pslidev"></output></div>
-      <div class="row"><label for="ptilt">Inclinación fuera del plano</label><input type="range" id="ptilt" min="-1" max="1" step="0.02"><output id="ptiltv"></output></div>
-      <div class="row"><label for="prot">Rotación</label><input type="range" id="prot" min="-1" max="1" step="0.02"><output id="protv"></output></div>
-      <div class="row"><span></span><button type="button" id="preset0">Centrar transductor</button><span></span></div>
-
-      <h3>Imagen</h3>
-      <div class="row"><label for="gain">Ganancia</label><input type="range" id="gain" min="-30" max="12" step="1"><output id="gainv"></output></div>
-      <div class="row"><label for="dr">Rango dinámico</label><input type="range" id="dr" min="30" max="80" step="1"><output id="drv"></output></div>
-      <div class="row"><label for="dep">Profundidad</label><input type="range" id="dep" min="-4" max="5" step="1"><output id="depv"></output></div>
-      <div class="row"><label>TGC</label><div class="tgc"><input type="range" id="tgc0" min="-12" max="12" aria-label="TGC campo cercano"><input type="range" id="tgc1" min="-12" max="12" aria-label="TGC medio superior"><input type="range" id="tgc2" min="-12" max="12" aria-label="TGC medio inferior"><input type="range" id="tgc3" min="-12" max="12" aria-label="TGC campo lejano"></div><span></span></div>
+      <div id="views"></div>
+      <div class="grp"><span>Modo</span><div class="seg" id="modes"></div></div>
 
       <div id="pcolor">
         <h3>Doppler color</h3>
@@ -110,17 +135,29 @@
         <div id="presets"></div>
       </div>
 
-      <h3>Paciente</h3>
-      <div class="row"><label for="hr">Frecuencia cardíaca</label><input type="range" id="hr" min="48" max="110" step="1"><output id="hrv"></output></div>
-      <div class="chk"><label><input type="checkbox" id="resp"> Respiración</label><label><input type="checkbox" id="labels"> Rótulos</label><label><input type="checkbox" id="segchk"> Segmentación</label></div>
-      <div id="segout" class="tablewrap" hidden></div>
-      <div id="volbox" hidden><div class="bar"><button type="button" id="volbtn">Volúmenes 3D y Simpson</button></div><div id="volout" class="tablewrap"></div></div>
-
-      <h3>Medición</h3>
-      <div class="bar"><div class="seg" id="tool"></div><button type="button" id="freeze" aria-pressed="false">Congelar</button><button type="button" id="autobtn">Medir último latido</button><button type="button" id="clear">Borrar</button></div>
-      <div class="row" id="cinebox" hidden><label for="cine">Cine</label><input type="range" id="cine" min="-3" max="0" step="0.004" value="0"><span></span></div>
-      <p id="auto"></p>
-      <ul id="meas"></ul>
+      <details id="dimg">
+        <summary>Imagen<span class="sum" id="simg"></span></summary>
+        <div class="row"><label for="gain">Ganancia</label><input type="range" id="gain" min="-30" max="12" step="1"><output id="gainv"></output></div>
+        <div class="row"><label for="dr">Rango dinámico</label><input type="range" id="dr" min="30" max="80" step="1"><output id="drv"></output></div>
+        <div class="row"><label for="dep">Profundidad</label><input type="range" id="dep" min="-4" max="5" step="1"><output id="depv"></output></div>
+        <div class="row"><label>TGC</label><div class="tgc"><input type="range" id="tgc0" min="-12" max="12" aria-label="TGC campo cercano"><input type="range" id="tgc1" min="-12" max="12" aria-label="TGC medio superior"><input type="range" id="tgc2" min="-12" max="12" aria-label="TGC medio inferior"><input type="range" id="tgc3" min="-12" max="12" aria-label="TGC campo lejano"></div><span></span></div>
+        <div class="grp" id="srcbox"><span>Origen</span><div class="seg" id="src"></div></div>
+      </details>
+      <details id="dprobe">
+        <summary>Transductor<span class="sum" id="sprobe"></span></summary>
+        <div class="row"><label for="pang">Angulación en el plano</label><input type="range" id="pang" min="-20" max="20" step="1"><output id="pangv"></output></div>
+        <div class="row"><label for="pslide">Deslizar</label><input type="range" id="pslide" min="-2" max="2" step="0.1"><output id="pslidev"></output></div>
+        <div class="row"><label for="ptilt">Inclinación fuera del plano</label><input type="range" id="ptilt" min="-1" max="1" step="0.02"><output id="ptiltv"></output></div>
+        <div class="row"><label for="prot">Rotación</label><input type="range" id="prot" min="-1" max="1" step="0.02"><output id="protv"></output></div>
+        <div class="bar"><button type="button" id="preset0">Centrar transductor</button></div>
+      </details>
+      <details id="dpat">
+        <summary>Paciente<span class="sum" id="spat"></span></summary>
+        <div class="row"><label for="hr">Frecuencia cardíaca</label><input type="range" id="hr" min="48" max="110" step="1"><output id="hrv"></output></div>
+        <label class="tog"><input type="checkbox" id="resp"> Respiración</label>
+        <div id="volbox" hidden><div class="bar"><button type="button" id="volbtn">Volúmenes 3D y Simpson</button></div><div id="volout" class="tablewrap"></div></div>
+      </details>
+      <p class="keys">Espacio: pausa o reproduce. Flechas izquierda y derecha: cuadro a cuadro.</p>
     </div>
   </div>
 
@@ -141,7 +178,7 @@
       <h2>Cine real: CAMUS</h2>
       <p class="note" id="cinfo"></p>
       <div class="seg" id="csel"></div>
-      <div class="bar"><button type="button" id="cplay">Pausa</button><button type="button" id="cprev">Cuadro anterior</button><button type="button" id="cnext">Cuadro siguiente</button><label class="chk"><input type="checkbox" id="cgt" checked> Contornos de referencia</label></div>
+      <div class="bar"><button type="button" id="cplay">Pausa</button><button type="button" id="cprev">Cuadro anterior</button><button type="button" id="cnext">Cuadro siguiente</button><label class="tog"><input type="checkbox" id="cgt" checked> Contornos de referencia</label></div>
       <canvas id="ccv" width="549" height="389" aria-label="Cine apical real de CAMUS"></canvas>
       <p class="note">Contornos en los cuadros de fin de diástole y fin de sístole: azul, endocardio del VI; amarillo, epicardio; verde, aurícula izquierda. Arrastre sobre la imagen para medir (0,308 mm por píxel).</p>
       <p id="cout" style="color:var(--acc2)"></p>
@@ -173,7 +210,7 @@
 <tr><td>Seno coronario</td><td class="src">A4C seno, PLAX</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>2</td><td>Desembocadura y válvula de Tebesio.</td></tr>
 <tr><td>Arterias coronarias</td><td class="src">PSAX Ao (vistas dibujadas)</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>1</td><td>Solo en surcos de algunas vistas dibujadas; no están en el corazón 3D.</td></tr>
 <tr><td>Pericardio y grasa epicárdica</td><td class="src">Todas</td><td>4</td><td>3</td><td>4</td><td>3</td><td>—</td><td>3</td><td>Hoja visceral y parietal separadas; líquido fisiológico. Ya no es una línea blanca continua: brilla donde queda perpendicular al haz.</td></tr>
-<tr><td>Pared torácica, pulmón, hígado y diafragma</td><td class="src">Todas, SC, VCI</td><td>4</td><td>3</td><td>3</td><td>2</td><td>—</td><td>3</td><td>Sin costillas ni sombra pulmonar que corte el sector. El tejido vecino ya tiene un brillo cercano al de los ecos reales.</td></tr>
+<tr><td>Pared torácica, pulmón, hígado y diafragma</td><td class="src">Todas, SC, VCI</td><td>4</td><td>3</td><td>3</td><td>2</td><td>—</td><td>3</td><td>Sin costillas ni sombra pulmonar que corte el sector. El tejido vecino se oscurece al alejarse del corazón, como el pulmón en un eco real, y el diafragma de las vistas de cava es un solo arco. El hígado no tiene vasos portales ni cambia con la respiración en esas vistas.</td></tr>
   </tbody></table></div>
   <h3>Otras variables</h3>
   <div class="tablewrap"><table><thead><tr><th>Variable</th><th>Nota</th></tr></thead><tbody>
@@ -186,8 +223,10 @@
   <p class="note">El límite común en Física es que la imagen no resuelve la propagación de la onda: el speckle se forma convolucionando dispersores con un haz modelado, y la atenuación se aproxima con una curva de ganancia. Por eso ninguna estructura pasa de 4 en ese criterio.</p>
 
   <h2>Corazón 3D y segmentación</h2>
+  <p class="note">Comparación con ecos reales, vista por vista (30 de diciembre): cada corte del corazón 3D se comparó con la imagen real de la misma vista en el protocolo de la Sociedad Británica de Ecocardiografía (Robinson 2020) y con los cuadros de CAMUS, estructura por estructura. Tres diferencias se repetían en todas las vistas y se corrigieron. El tejido alrededor del corazón salía tan brillante como el miocardio; ahora se apaga con la distancia al corazón, como la reverberación del pulmón, y el corazón resalta sobre un fondo oscuro. El pericardio y las paredes delgadas brillaban igual en cualquier dirección; ahora se atenúan donde corren paralelos al haz, y la orientación de cada pared se lee del corte suavizado para que el borde escalonado no brille como si fuera horizontal. El diafragma de las vistas subcostales de cava y de venas hepáticas eran dos rectas con una esquina; ahora es un arco. En la misma revisión apareció una falla del motor: un valor se acumulaba de un cuadro al siguiente y a los pocos cuadros rayaba la imagen; quedó corregida y con una prueba propia (tests/estable.js). Las imágenes reales se usaron solo para comparar y no están en la página. No se usaron las bases grandes de video (EchoNet-Dynamic, MIMIC-IV-ECHO, TMED), porque piden registro y aceptar condiciones. Sigue sin revisión de un ecocardiografista.</p>
+  <p class="note">Navegación (30 de diciembre): las vistas se eligen agrupadas por ventana; los ajustes de imagen, transductor y paciente quedan plegados con su valor a la vista, y bajo la pantalla hay una barra de reproducción con pausa, cuadro anterior y siguiente, cine de los últimos 3 segundos y velocidad a un cuarto, a la mitad o real. Con la barra espaciadora se pausa y con las flechas se avanza de a un cuadro.</p>
   <p class="note">Versión 12 (30 de diciembre): el corazón 3D suma cinco cortes del protocolo de examen completo, sin anatomía nueva: apical de 4 cámaras enfocado en el VD, apical de 4 cámaras con angulación posterior (seno coronario), paraesternal del tracto de entrada del VD con foco en la tricúspide, eje corto de grandes vasos con foco en la válvula pulmonar y subcostal de venas hepáticas. La vena hepática se reubicó por delante y a la derecha de la cava, de modo que su flujo se aleja del transductor en la ventana subcostal. El eje corto con foco en la tricúspide no se pudo obtener como corte transversal puro, porque en este modelo el anillo sale del plano durante parte del ciclo; el corte de entrada del VD lo reemplaza.</p>
-  <p class="note">Ajuste con ecos reales (19 de diciembre): las imágenes se compararon con los cuadros de CAMUS, midiendo el brillo de cavidad, miocardio y tejido vecino. Por eso el miocardio quedó con un gris medio y grano propio en lugar de un contorno blanco; la sangre tiene un fondo tenue y hay eco de campo cercano hacia el ápex; el pericardio brilla solo donde queda perpendicular al haz; el tejido alrededor del corazón ya no es oscuro; el haz es más ancho en profundidad, y se quitó la sombra en rayas. En el corazón 3D se rehicieron las aurículas (más grandes, con un tabique interauricular común de 2 mm y fosa oval de 1 mm, más tenue), las trabéculas del ápex del VI y del VD, que se mueven con la pared, el pericardio más delgado y las valvas más finas. El corazón 3D pasa a ser la vista principal; las vistas dibujadas siguen disponibles.</p>
+  <p class="note">Ajuste con ecos reales (19 de diciembre): las imágenes se compararon con los cuadros de CAMUS, midiendo el brillo de cavidad, miocardio y tejido vecino. Por eso el miocardio quedó con un gris medio y grano propio en lugar de un contorno blanco; la sangre tiene un fondo tenue y hay eco de campo cercano hacia el ápex; el pericardio brilla solo donde queda perpendicular al haz; el tejido alrededor del corazón dejó de ser negro (el 30 de diciembre se volvió a oscurecer lejos del corazón, ver arriba); el haz es más ancho en profundidad, y se quitó la sombra en rayas. En el corazón 3D se rehicieron las aurículas (más grandes, con un tabique interauricular común de 2 mm y fosa oval de 1 mm, más tenue), las trabéculas del ápex del VI y del VD, que se mueven con la pared, el pericardio más delgado y las valvas más finas. El corazón 3D pasa a ser la vista principal; las vistas dibujadas siguen disponibles.</p>
   <p class="note">Con «Corazón 3D (4D)» la imagen deja de salir de vistas dibujadas por separado: hay un solo corazón en tres dimensiones que se mueve en el tiempo con la misma fisiología (volúmenes, desplazamiento de anillos, apertura valvular, flujos), y cada vista es un corte de ese corazón. Por eso inclinar y rotar el transductor cambia el plano de forma continua, en grados, y aparecen cortes intermedios que antes no existían; también se agregaron el apical de 3 cámaras y el eje corto apical. Los techos auriculares, las venas cavas y la aorta descendente quedan fijos mientras los anillos bajan en sístole, así que las aurículas se alargan al llenarse. Doppler color, pulsado, continuo, tisular y modo M funcionan sobre los cortes. Los cortes se calculan una vez por fase del ciclo y se reutilizan, así que el primer latido de cada vista puede verse algo más lento.</p>
   <p class="note">Segmentación: al marcarla, se rellena con color lo que el algoritmo encontró solo mirando la imagen B (suavizado del speckle, umbral de Otsu de tres clases ajustado por profundidad, cierre y apertura morfológicos, y crecimiento de regiones desde una semilla por cavidad). La semilla de cada cavidad sale de un atlas: la posición esperada en esa vista, tomada del modelo al elegirla; los bordes los decide la imagen. La línea clara es el borde verdadero de la cavidad en el modelo, y la tabla compara las áreas con el índice de Dice (1 = coincidencia perfecta). En pruebas, el Dice quedó en 0,7 a 0,9 en las cavidades grandes; falla sobre todo en el ápex con ruido de campo cercano y donde una pared delgada se pierde. En el corazón 3D, «Volúmenes 3D y Simpson» cuenta los vóxeles del VI, VD y AI en fin de diástole y fin de sístole, y los compara con el Simpson biplano medido en los cortes de 4 y 2 cámaras.</p>
 
@@ -207,6 +246,7 @@
     <li>Lynch PJ, Jaffe CC (Yale University Center for Advanced Instructional Media). Left parasternal long axis, eco y esquema. Wikimedia Commons, licencia CC BY 2.5. Usado solo como referencia visual.</li>
     <li>CardioNetworks ECHOpedia. Heart normal lpla echo view. Wikimedia Commons, licencia CC BY-SA 3.0. Usado solo como referencia visual.</li>
     <li>Mitchell C, Rahko PS, Blauwet LA, et al. Guidelines for performing a comprehensive transthoracic echocardiographic examination in adults. J Am Soc Echocardiogr 2019;32:1–64.</li>
+    <li>Robinson S, Rana B, Oxborough D, et al. A practical guideline for performing a comprehensive transthoracic echocardiogram in adults: the British Society of Echocardiography minimum dataset. Echo Res Pract 2020;7(4):G59–G93. doi:10.1530/ERP-20-0026. Sus imágenes se usaron solo como referencia visual de cada vista.</li>
   </ul>
 
   <p class="pie">Uso docente. No es un dispositivo médico. Datos: HeartCycle (PhysioNet, doi:10.13026/z865-eb23), licencia ODC-By; CAMUS (Leclerc et al., IEEE Trans Med Imaging 2019), licencia CC BY-NC-SA 4.0, uso no comercial con atribución. Rangos de referencia: guías de la American Society of Echocardiography citadas en Fuentes.</p>

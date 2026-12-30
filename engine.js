@@ -5,7 +5,7 @@ const ENGINE = (() => {
   const PXCM = 32, WW = 768, WH = 768, X0 = 12, TN = 256;
   const REG = { lv: 1, la: 2, ao: 3, rv: 4, ra: 5, pa: 6, ivc: 7, hv: 8, dao: 9, cs: 10, pt: 11 };
   const MAT = {
-    deep: { a: 0.16, sx: 2.6, sy: 1.5, band: 2 }, chest: { a: 0.40, sx: 2.4, sy: 1.3, band: 1 }, fat: { a: 0.55, sx: 2.6, sy: 1.3 },
+    deep: { a: 0.16, sx: 2.6, sy: 1.5, band: 2 }, chest: { a: 0.40, sx: 2.4, sy: 1.3, band: 1 }, fat: { a: 0.46, sx: 2.6, sy: 1.3 },
     fasc: { a: 0.95, sx: 2.4, sy: 1.2 }, myo: { a: 0.36, sx: 2.3, sy: 1.4 }, awall: { a: 0.42, sx: 2.3, sy: 1.4 },
     peri: { a: 0.80, sx: 2.6, sy: 1.3 }, valve: { a: 1.25, sx: 1.4, sy: 1.2 }, chord: { a: 0.35, sx: 1.4, sy: 1.2 },
     aowall: { a: 0.65, sx: 2.2, sy: 1.3 }, mod: { a: 0.40, sx: 2.0, sy: 1.4 }, liver: { a: 0.24, sx: 1.9, sy: 1.5, band: 2 },
@@ -13,6 +13,7 @@ const ENGINE = (() => {
   };
   for (const r in REG) MAT['b_' + r] = { a: 0.020, sx: 2.0, sy: 1.4, reg: REG[r] };
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const THIN = { peri: 1, awall: 1, aowall: 1, ias: 1, fat: 1 };
 
   // ---------- generador pseudoaleatorio con semilla ----------
   let seed = 12345;
@@ -130,17 +131,19 @@ const ENGINE = (() => {
       else { c.strokeStyle = pt; c.lineWidth = s.w; c.stroke(); }
     }
     const data = c.getImageData(0, 0, WW, WH).data;
-    // mismo dibujo en el mapa auxiliar: miocardio en blanco, todo lo demás en negro
-    const t = tctx; t.setTransform(PXCM, 0, 0, PXCM, X0 * PXCM, 0); t.fillStyle = '#000'; t.fillRect(-X0, 0, WW / PXCM, WH / PXCM);
+    // mismo dibujo en el mapa auxiliar, un canal por tipo de tejido: rojo = miocardio ventricular (anisotropía),
+    // verde = fondo sin estructura (pulmón y mediastino alrededor del corazón), azul = paredes finas y pericardio
+    const t = tctx; t.setTransform(PXCM, 0, 0, PXCM, X0 * PXCM, 0); t.fillStyle = '#0f0'; t.fillRect(-X0, 0, WW / PXCM, WH / PXCM);
     for (const s of V.shapes) {
       const p = s.pts; if (!p.length) continue;
-      const col = s.m === 'myo' ? '#fff' : '#000';
+      const col = s.m === 'myo' ? '#f00' : THIN[s.m] ? '#00f' : s.m === 'deep' ? '#0f0' : '#000';
       if (s.rings) { t.beginPath(); for (const r of s.rings) { t.moveTo(r[0][0], r[0][1]); for (let i = 1; i < r.length; i++) t.lineTo(r[i][0], r[i][1]); t.closePath(); } t.fillStyle = col; t.fill('evenodd'); }
       else { t.beginPath(); t.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) t.lineTo(p[i][0], p[i][1]);
-        if (s.k === 'p') { t.closePath(); t.fillStyle = col; t.fill(); } else if (s.m === 'myo') { t.strokeStyle = col; t.lineWidth = s.w; t.stroke(); } }
+        if (s.k === 'p') { t.closePath(); t.fillStyle = col; t.fill(); } else { t.strokeStyle = col; t.lineWidth = s.w; t.stroke(); } }
     }
-    const td = t.getImageData(0, 0, WW, WH).data, tag = new Uint8Array(WW * WH);
-    for (let i = 0; i < tag.length; i++) tag[i] = td[i << 2];
+    const td = t.getImageData(0, 0, WW, WH).data, tag = new Uint8Array(WW * WH), bgm = new Uint8Array(WW * WH), thin = new Uint8Array(WW * WH);
+    for (let i = 0; i < tag.length; i++) { tag[i] = td[i << 2]; bgm[i] = td[(i << 2) + 1]; thin[i] = td[(i << 2) + 2]; }
+    data.bg = bgm; data.thin = thin;
     data.tag = tag;
     return data;
   }
@@ -287,7 +290,8 @@ const ENGINE = (() => {
   // laterales, ruido electrónico y apodización del borde del sector.
   const NBS = NB * NS, cI = new Float32Array(NBS), cQ = new Float32Array(NBS), tI = new Float32Array(NBS), tQ = new Float32Array(NBS);
   const RF = new Float32Array(NBS), EN = new Float32Array(NBS), SP = new Float32Array(NBS);
-  const TG = new Float32Array(NBS), GA = new Float32Array(NBS), GL = new Float32Array(NBS), TM = new Float32Array(NBS);
+  const TM2 = new Float32Array(NBS), ANI = { m0: 0.48, m1: 0.90, t0: 0.28, t1: 1.05 }, LUNG = { floor: 0.30, len: 1.0, att: 0.10, d0: 0.5 };
+  const TG = new Float32Array(NBS), BG = new Float32Array(NBS), TH = new Float32Array(NBS), GA = new Float32Array(NBS), GL = new Float32Array(NBS), TM = new Float32Array(NBS);
   const beamPh = new Float32Array(NB); { let sd = 99; for (let b = 0; b < NB; b++) { sd = (sd * 1664525 + 1013904223) >>> 0; beamPh[b] = sd / 4294967296 * 2 * Math.PI; } }
   const COS = new Float32Array(256), SIN = new Float32Array(256);
   // eco de campo cercano (reverberación de la pared torácica): campo fijo con grano propio
@@ -308,6 +312,13 @@ const ENGINE = (() => {
       kerLat.push(mk(Math.min(7, Math.max(0.6, sl / (r * dth)))));
     }
   }
+  // promedio en caja normalizado sobre la malla polar (radio en cm en ambos ejes); deja el resultado en el mismo arreglo
+  function smoothPolar(A, rad, ds, dth) {
+    const ra = Math.max(1, Math.round(rad / ds));
+    for (let b = 0; b < NB; b++) { const o = b * NS; let acc = 0, n = 0; for (let s = 0; s < NS + ra; s++) { if (s < NS) { acc += A[o + s]; n++; } if (s - 2 * ra - 1 >= 0) { acc -= A[o + s - 2 * ra - 1]; n--; } if (s - ra >= 0) TM[o + s - ra] = acc / n; } }
+    for (let s = 0; s < NS; s++) { const r = Math.max(0.5, ds * s), rl = Math.max(1, Math.min(10, Math.round(rad / (r * dth)))); let acc = 0, n = 0;
+      for (let b = 0; b < NB + rl; b++) { if (b < NB) { acc += TM[b * NS + s]; n++; } if (b - 2 * rl - 1 >= 0) { acc -= TM[(b - 2 * rl - 1) * NS + s]; n--; } if (b - rl >= 0) A[(b - rl) * NS + s] = acc / n; } }
+  }
   function bmode(wd, depth, P, wd2, w2) {
     kernels(depth);
     const g = gainCurve(depth, P, NS), ds = depth / (NS - 1), dth = 2 * HALF / (NB - 1);
@@ -325,22 +336,32 @@ const ENGINE = (() => {
           const o = (py * WW + px) << 2;
           let R = wd[o] / 255, A = R * R * 2.5, ph = wd[o + 2];
           re = a1 * A * COS[ph]; im = a1 * A * SIN[ph]; rf = a1 * a1 * A;
-          let tg = wd.tag ? a1 * a1 * wd.tag[o >> 2] / 255 : 0;
-          if (mix) { R = wd2[o] / 255; A = R * R * 2.5; ph = wd2[o + 2]; re += a2 * A * COS[ph]; im += a2 * A * SIN[ph]; rf += a2 * a2 * A; if (wd2.tag) tg += a2 * a2 * wd2.tag[o >> 2] / 255; }
-          TG[i] = tg;
-        } else { re = 0.075; rf = 0.075; TG[i] = 0; }
+          const q = o >> 2;
+          let tg = wd.tag ? a1 * a1 * wd.tag[q] / 255 : 0, bg = wd.bg ? a1 * a1 * wd.bg[q] / 255 : 0, tn = wd.thin ? a1 * a1 * wd.thin[q] / 255 : 0;
+          if (mix) { R = wd2[o] / 255; A = R * R * 2.5; ph = wd2[o + 2]; re += a2 * A * COS[ph]; im += a2 * A * SIN[ph]; rf += a2 * a2 * A;
+            if (wd2.tag) tg += a2 * a2 * wd2.tag[q] / 255; if (wd2.bg) bg += a2 * a2 * wd2.bg[q] / 255; if (wd2.thin) tn += a2 * a2 * wd2.thin[q] / 255; }
+          TG[i] = tg; BG[i] = bg; TH[i] = tn;
+        } else { re = 0.075; rf = 0.075; TG[i] = 0; BG[i] = 1; TH[i] = 0; }
         cI[i] = re * cb - im * sb; cQ[i] = re * sb + im * cb; RF[i] = rf;
       }
     }
     // 1b) anisotropía del miocardio: las fibras devuelven más eco cuando el haz las cruza de frente (pared
     // perpendicular al haz) y menos cuando corre a lo largo de la pared (p. ej., pared lateral y septo en las
     // vistas apicales). La orientación de la pared sale del tensor de estructura del mapa del miocardio.
+    // Las paredes finas (pericardio, pared auricular, tabique interauricular, pared aórtica) son casi solo especulares:
+    // se apagan más todavía cuando quedan paralelas al haz, como la pared lateral que se pierde en las vistas apicales.
     {
+      // el mapa se suaviza antes de derivar (±0,2 cm): el borde escalonado de los cortes no debe contar como pared horizontal
+      const TS = TM2; for (let i = 0; i < NBS; i++) TS[i] = Math.max(TG[i], TH[i]);
+      smoothPolar(TS, 0.2, ds, dth);
       for (let b = 0; b < NB; b++) for (let s = 1; s < NS - 1; s++) {
-        const i = b * NS + s, r = Math.max(0.3, ds * s), ga = (TG[i + 1] - TG[i - 1]) / (2 * ds);
-        const bl = b > 0 ? b - 1 : b, br = b < NB - 1 ? b + 1 : b, gl = (TG[br * NS + s] - TG[bl * NS + s]) / ((br - bl || 1) * r * dth);
+        const i = b * NS + s, r = Math.max(0.3, ds * s), ga = (TS[i + 1] - TS[i - 1]) / (2 * ds);
+        const bl = b > 0 ? b - 1 : b, br = b < NB - 1 ? b + 1 : b, gl = (TS[br * NS + s] - TS[bl * NS + s]) / ((br - bl || 1) * r * dth);
         GA[i] = ga * ga; GL[i] = gl * gl;
       }
+      // los extremos de cada haz no tienen derivada axial: se dejan en cero en cada cuadro (si no, el promedio en caja
+      // los acumula de un cuadro al siguiente hasta desbordar)
+      for (let b = 0; b < NB; b++) { const o = b * NS; GA[o] = GL[o] = GA[o + NS - 1] = GL[o + NS - 1] = 0; }
       const RA = Math.max(2, Math.round(0.45 / ds));
       const box = (A) => { // promedio en caja: axial ±RA muestras; lateral ±0,45 cm
         for (let b = 0; b < NB; b++) { const o = b * NS; let acc = 0; for (let s = 0; s < NS + RA; s++) { if (s < NS) acc += A[o + s]; if (s - 2 * RA - 1 >= 0) acc -= A[o + s - 2 * RA - 1]; if (s - RA >= 0) TM[o + s - RA] = acc; } }
@@ -348,8 +369,8 @@ const ENGINE = (() => {
           for (let b = 0; b < NB + RL; b++) { if (b < NB) acc += TM[b * NS + s]; if (b - 2 * RL - 1 >= 0) acc -= TM[(b - 2 * RL - 1) * NS + s]; if (b - RL >= 0) A[(b - RL) * NS + s] = acc; } }
       };
       box(GA); box(GL);
-      for (let i = 0; i < NBS; i++) { const t = TG[i]; if (t <= 0.02) continue; const g2 = GA[i] + GL[i]; if (g2 < 1e-6) continue;
-        const c2 = GA[i] / g2, f = 1 - t + t * (0.5 + 0.9 * c2); cI[i] *= f; cQ[i] *= f; RF[i] *= f * f; }
+      for (let i = 0; i < NBS; i++) { const t = TG[i], h = TH[i]; if (t <= 0.02 && h <= 0.02) continue; const g2 = GA[i] + GL[i]; if (g2 < 1e-6) continue;
+        const c2 = GA[i] / g2, f = Math.max(0.15, 1 - t * (1 - (ANI.m0 + ANI.m1 * c2)) - h * (1 - (ANI.t0 + ANI.t1 * c2))); cI[i] *= f; cQ[i] *= f; RF[i] *= f * f; }
     }
     // 2) PSF axial
     const ka = kerAx;
@@ -370,27 +391,34 @@ const ENGINE = (() => {
         EN[b * NS + s] = si * si + sq * sq;
       }
     }
-    // 4) reflexión especular: crece cuando la interfaz es perpendicular al haz
+    // 4) reflexión especular: crece cuando la interfaz es perpendicular al haz. La orientación de la interfaz se lee de la
+    // reflectividad suavizada (±0,15 cm), para que el borde escalonado del corte no brille como si fuera horizontal;
+    // la intensidad sale del salto local.
+    const RS = TM2; RS.set(RF); smoothPolar(RS, 0.15, ds, dth);
     for (let b = 0; b < NB; b++) for (let s = 1; s < NS - 1; s++) {
       const i = b * NS + s, r = Math.max(0.3, ds * s);
-      const ga = (RF[i + 1] - RF[i - 1]) / (2 * ds);
-      const bl = b > 0 ? b - 1 : b, br = b < NB - 1 ? b + 1 : b;
-      const gl = (RF[br * NS + s] - RF[bl * NS + s]) / ((br - bl || 1) * r * dth);
-      const g2 = ga * ga + gl * gl;
+      const bl = b > 0 ? b - 1 : b, br = b < NB - 1 ? b + 1 : b, w = (br - bl || 1) * r * dth;
+      const ga = (RF[i + 1] - RF[i - 1]) / (2 * ds), gl = (RF[br * NS + s] - RF[bl * NS + s]) / w, g2 = ga * ga + gl * gl;
       if (g2 < 1e-6) { SP[i] = 0; continue; }
-      const c2 = ga * ga / g2;
+      const sa = (RS[i + 1] - RS[i - 1]) / (2 * ds), sl = (RS[br * NS + s] - RS[bl * NS + s]) / w, s2 = sa * sa + sl * sl;
+      const c2 = s2 > 1e-9 ? sa * sa / s2 : ga * ga / g2;
       SP[i] = Math.sqrt(g2) * ds * c2 * c2 * 1.0;
     }
     // 5) sombra acústica, reverberación, lóbulos laterales, ruido y compresión
     const side = new Float32Array(NB + 1);
     for (let b = 0; b < NB; b++) {
-      let att = 1;
+      let att = 1, dbg = LUNG.d0;
       const edge = Math.min(1, 0.45 + 0.55 * Math.min(b, NB - 1 - b) / 7);
       for (let s = 0; s < NS; s++) {
-        const i = b * NS + s, rf = RF[i];
+        const i = b * NS + s, rf = RF[i], bg = BG[i];
         if (rf > 1.0) att *= Math.exp(-1.6 * (rf - 1.0) * ds);
+        // Fuera del corazón no hay tejido que devuelva eco propio: tras la interfaz con el pulmón queda una cola de
+        // reverberación que se apaga en 1 a 2 cm, y lo que está más atrás llega atenuado. dbg = camino recorrido en el fondo.
+        if (bg > 0.5) dbg += ds; else dbg = 0;
+        const fb = 1 - bg * (1 - (LUNG.floor + (1 - LUNG.floor) * Math.exp(-dbg / LUNG.len)));
+        att *= Math.exp(-LUNG.att * bg * ds);
         const sp = s > 0 && s < NS - 1 ? 0.25 * SP[i - 1] + 0.5 * SP[i] + 0.25 * SP[i + 1] : SP[i];
-        let I = (EN[i] + sp * sp) * att * att;
+        let I = (EN[i] + sp * sp) * att * att * fb * fb;
         const r = ds * s;
         if (s > 1) I += 0.012 * EN[b * NS + (s >> 1)] * Math.exp(-r / 4);
         EN[i] = I * edge;

@@ -7,7 +7,10 @@
   const W = 960, H = 640;
   const SPLIT = { ax: 480, ay: 22, R: 272, sx: 60, sy: 318, sw: 860, sh: 262, ey: 590 };
   const FULL = { ax: 480, ay: 44, R: 552 };
-  const MODES = [['2d', '2D'], ['color', 'Color'], ['m', 'Modo M'], ['pw', 'Doppler pulsado'], ['cw', 'Doppler continuo'], ['tdi', 'Doppler tisular']];
+  const MODES = [['2d', '2D', 'Bidimensional'], ['color', 'Color', 'Doppler color'], ['m', 'M', 'Modo M'], ['pw', 'Pulsado', 'Doppler pulsado'], ['cw', 'Continuo', 'Doppler continuo'], ['tdi', 'Tisular', 'Doppler tisular']];
+  // la lista de vistas se agrupa por ventana; dentro de cada grupo el nombre corto ya no repite la ventana
+  const VGROUPS = [['Paraesternal', ['plax', 'rvin']], ['Eje corto', ['psaxav', 'psaxpa', 'psaxmv', 'psaxpm', 'psaxap']], ['Apical', ['a4c', 'a4crv', 'a4ccs', 'a5c', 'a2c', 'a3c']], ['Subcostal', ['sc4c', 'ivc', 'schv']]];
+  const VSHORT = { plax: 'Eje largo', rvin: 'Entrada VD', psaxav: 'Aórtico', psaxpa: 'Pulmonar', psaxmv: 'Mitral', psaxpm: 'Papilar', psaxap: 'Ápex', a4c: '4C', a4crv: '4C VD', a4ccs: '4C seno', a5c: '5C', a2c: '2C', a3c: '3C', sc4c: '4C', ivc: 'Cava', schv: 'V. hepáticas' };
   const VIEWDEF = {}, D4 = {}, HAS4D = typeof HEART4D !== 'undefined';
   for (const v of VIEWS.LIST) VIEWDEF[v.id] = v;
   if (HAS4D) for (const p of HEART4D.PLANES) D4[p.id] = { id: p.id, n: p.n, s: p.s, depth: HEART4D.pose(p.id).depth };
@@ -25,7 +28,7 @@
   st.probe = Object.assign({ ang: 0, slide: 0, tilt: 0, rot: 0 }, st.probe || {});
   if (st.src === '4d' && !HAS4D) st.src = '2d';
   if (!defs()[st.view]) st.view = 'a4c';
-  let frozen = false, tFreeze = 0, scrub = 0, simT = 0, last = performance.now();
+  let frozen = false, tFreeze = 0, scrub = 0, simT = 0, speed = 1, last = performance.now();
   const meas = [];
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ st }));
 
@@ -251,7 +254,7 @@
     c.fillText(`Prof. ${fmt(D, 0)} cm   Gan. ${fmt(st.gain, 0)} dB   RD ${st.dr} dB   2,0 MHz`, 14, 34);
     c.textAlign = 'right';
     c.fillText(`FC ${st.hr} lpm${st.resp ? '   resp.' : ''}`, W - 14, 16);
-    c.fillText(frozen ? 'CONGELADO ' + fmt(scrub, 2) + ' s' : 'Tiempo real', W - 14, 34);
+    c.fillText(frozen ? 'PAUSA' + (scrub < -0.004 ? ' ' + fmt(scrub, 2) + ' s' : '') : speed === 1 ? 'Tiempo real' : 'Cámara lenta ×' + fmt(speed, 2), W - 14, 34);
     if (st.mode === 'pw' || st.mode === 'tdi') { const cu = ensureCursor(); c.fillText(`Volumen de muestra a ${fmt(cu.r, 1)} cm · Nyquist ${fmt(P.snyq * 100, 0)} cm/s`, W - 14, 52); }
     c.textAlign = 'left';
     drawCalipers(c, L);
@@ -395,19 +398,35 @@
   }
 
   // ---------- controles ----------
-  function seg(el, items, get, set) {
-    el.innerHTML = '';
-    for (const [id, label] of items) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.id = id;
+  function seg(el, items, get, set, all) {
+    if (!all) el.innerHTML = '';
+    const bs = all || [];
+    for (const [id, label, title] of items) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.id = id; if (title) b.title = title;
       b.setAttribute('aria-pressed', String(get() === id));
-      b.onclick = () => { set(id); for (const o of el.children) o.setAttribute('aria-pressed', String(o.dataset.id === get())); };
-      el.appendChild(b);
+      b.onclick = () => { set(id); for (const o of bs) o.setAttribute('aria-pressed', String(o.dataset.id === get())); };
+      el.appendChild(b); bs.push(b);
     }
+    return bs;
   }
-  function viewsUI() { seg($('views'), Object.values(defs()).map(v => [v.id, v.s]), () => st.view, id => { st.view = id; $('viewname').textContent = defs()[id].n; probeUI(); setPresetsUI(); }); $('viewname').textContent = defs()[st.view].n; }
+  // vistas agrupadas por ventana: una fila por grupo, con el nombre completo en el título de cada botón
+  let viewBtns = [];
+  function viewsUI() {
+    const box = $('views'), D = defs(), left = new Set(Object.keys(D)); box.innerHTML = ''; viewBtns = [];
+    const pick = id => { st.view = id; $('viewname').textContent = D[id].n; probeUI(); setPresetsUI(); sums(); };
+    const group = (name, ids) => {
+      if (!ids.length) return;
+      const g = document.createElement('div'), h = document.createElement('span'), r = document.createElement('div');
+      g.className = 'grp'; h.textContent = name; r.className = 'seg'; g.appendChild(h); g.appendChild(r); box.appendChild(g);
+      seg(r, ids.map(id => [id, VSHORT[id] || D[id].s, D[id].n]), () => st.view, pick, viewBtns);
+    };
+    for (const [name, ids] of VGROUPS) { const here = ids.filter(id => D[id]); here.forEach(id => left.delete(id)); group(name, here); }
+    group('Otras', Array.from(left));
+    $('viewname').textContent = D[st.view].n;
+  }
   viewsUI();
   if (HAS4D) seg($('src'), [['4d', 'Corazón 3D (4D)'], ['2d', 'Vistas dibujadas']], () => st.src, id => {
-    st.src = id; if (!defs()[st.view]) st.view = 'a4c'; viewsUI(); probeUI(); setPresetsUI(); $('volbox').hidden = st.src !== '4d';
+    st.src = id; if (!defs()[st.view]) st.view = 'a4c'; viewsUI(); probeUI(); setPresetsUI(); $('volbox').hidden = st.src !== '4d'; sums();
   });
   else $('srcbox').hidden = true;
   seg($('modes'), MODES, () => st.mode, id => { st.mode = id; syncPanels(); setPresetsUI(); });
@@ -445,8 +464,8 @@
     }
   }
   probeUI();
-  $('preset0').onclick = () => { st.probe.ang = 0; st.probe.slide = 0; $('pang').value = 0; $('pslide').value = 0; $('pangv').textContent = '0°'; $('pslidev').textContent = '0 cm'; probeUI(); };
-  $('resp').checked = st.resp; $('resp').onchange = e => { st.resp = e.target.checked; PHYS.P.resp = st.resp; };
+  $('preset0').onclick = () => { st.probe.ang = 0; st.probe.slide = 0; $('pang').value = 0; $('pslide').value = 0; $('pangv').textContent = '0°'; $('pslidev').textContent = '0 cm'; probeUI(); sums(); };
+  $('resp').checked = st.resp; $('resp').onchange = e => { st.resp = e.target.checked; PHYS.P.resp = st.resp; sums(); };
   $('labels').checked = st.labels; $('labels').onchange = e => { st.labels = e.target.checked; };
   $('segchk').checked = st.seg; $('segchk').onchange = e => { st.seg = e.target.checked; $('segout').hidden = !st.seg; if (!st.seg) $('segout').innerHTML = ''; };
   $('segout').hidden = !st.seg; $('volbox').hidden = st.src !== '4d';
@@ -472,7 +491,18 @@
     }, 30);
   };
   function tPhaseX(mx) { const C = PHYS.cyc(); let im = 0; for (let i = 0; i < C.n; i++) if (mx ? C.k.phi[i] > C.k.phi[im] : C.k.phi[i] < C.k.phi[im]) im = i; return Math.floor(simT / C.T) * C.T + im * PHYS.DT; }
-  function onParam(k) { if (k === 'hr') { PHYS.P.hr = st.hr; modelTable(); } }
+  function onParam(k) { if (k === 'hr') { PHYS.P.hr = st.hr; modelTable(); } sums(); }
+  // resumen de cada sección plegada: se lee el ajuste sin abrirla
+  function sums() {
+    if (!$('simg')) return;
+    $('simg').textContent = `${fmt(st.gain, 0)} dB · RD ${fmt(st.dr, 0)} · ${fmt(depth(), 0)} cm`;
+    const pr = st.probe, mv = [];
+    if (pr.ang) mv.push(`ang. ${pr.ang > 0 ? '+' : '−'}${fmt(Math.abs(pr.ang), 0)}°`);
+    if (pr.slide) mv.push(`desl. ${pr.slide > 0 ? '+' : '−'}${fmt(Math.abs(pr.slide), 1)} cm`);
+    if (pr.tilt) mv.push('inclinado'); if (pr.rot) mv.push('rotado');
+    $('sprobe').textContent = mv.length ? mv.join(' · ') : 'centrado';
+    $('spat').textContent = `${fmt(st.hr, 0)} lpm${st.resp ? ' · respira' : ''}`;
+  }
   PHYS.P.hr = st.hr; PHYS.P.resp = st.resp;
   function syncPanels() {
     $('pcolor').hidden = st.mode !== 'color';
@@ -494,15 +524,41 @@
       el.appendChild(b);
     }
   }
-  $('freeze').onclick = () => {
-    frozen = !frozen; if (frozen) { tFreeze = simT; scrub = 0; $('cine').value = 0; }
-    $('freeze').textContent = frozen ? 'Descongelar' : 'Congelar'; $('freeze').setAttribute('aria-pressed', String(frozen));
-    $('cinebox').hidden = !frozen;
-  };
-  $('cine').addEventListener('input', e => { scrub = parseFloat(e.target.value); });
+  // ---------- reproducción: pausa, cuadro a cuadro, cine y velocidad ----------
+  const ICON = { play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11"/><rect x="9.5" y="2.5" width="3" height="11"/></svg>' };
+  const FRAME = 1 / 30, CINE = 3;
+  function syncTransport() {
+    const b = $('play'); b.innerHTML = frozen ? ICON.play : ICON.pause;
+    b.title = (frozen ? 'Reproducir' : 'Pausa') + ' (barra espaciadora)'; b.setAttribute('aria-label', frozen ? 'Reproducir' : 'Pausa');
+    $('cine').value = frozen ? scrub : 0;
+    $('cinev').textContent = !frozen ? 'En vivo' : scrub < -0.004 ? fmt(scrub, 2) + ' s' : 'Pausa';
+  }
+  function setPaused(p) { if (p === frozen) return; frozen = p; if (frozen) tFreeze = simT; scrub = 0; syncTransport(); }
+  // un cuadro atrás recorre el cine guardado (hasta 3 s); un cuadro adelante vuelve por él y, al llegar al final, avanza el corazón
+  function step(d) {
+    if (!frozen) setPaused(true);
+    if (d < 0) scrub = Math.max(-Math.min(CINE, tFreeze), scrub - FRAME);
+    else if (scrub < -FRAME / 2) scrub = Math.min(0, scrub + FRAME);
+    else { scrub = 0; simT += FRAME; tFreeze = simT; if (isStrip()) stripColumns(simT); }
+    syncTransport();
+  }
+  $('play').onclick = () => setPaused(!frozen);
+  $('stepb').onclick = () => step(-1);
+  $('stepf').onclick = () => step(1);
+  $('cine').addEventListener('input', e => { if (!frozen) setPaused(true); scrub = Math.max(-Math.min(CINE, tFreeze), parseFloat(e.target.value)); syncTransport(); });
+  seg($('speed'), [['0.25', '¼', 'Un cuarto de la velocidad real'], ['0.5', '½', 'La mitad de la velocidad real'], ['1', '1×', 'Velocidad real']], () => String(speed), id => { speed = parseFloat(id); });
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tn = e.target && e.target.tagName;
+    if (tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT') return;
+    if (e.key === ' ' || e.code === 'Space') { if (tn === 'BUTTON' || tn === 'SUMMARY') return; e.preventDefault(); setPaused(!frozen); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  });
+  syncTransport();
   $('clear').onclick = () => { meas.length = 0; renderMeas(); };
   $('autobtn').onclick = autoMeasure;
-  syncPanels(); setPresetsUI(); renderMeas();
+  syncPanels(); setPresetsUI(); renderMeas(); sums();
 
   // ---------- valores del modelo ----------
   function modelTable() {
@@ -517,7 +573,7 @@
   // ---------- bucle ----------
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (!frozen) simT += dt;
+    if (!frozen) simT += dt * speed;
     const t = frozen ? tFreeze + scrub : simT;
     if (isStrip() && !frozen) stripColumns(simT);
     render(t);

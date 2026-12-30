@@ -548,9 +548,16 @@ const HEART4D = (() => {
   // ---------- corte del modelo ----------
   const H = 0.11;
   const AN0 = { o: [0, 0], a: 0 };
+  // diafragma de las vistas subcostales de cava y venas hepáticas: un solo arco, convexo hacia el corazón, como se ve
+  // en un eco real. El hígado queda dentro del arco (campo cercano y lado caudal) y la cava lo cruza al entrar a la
+  // aurícula derecha. Antes eran dos rectas con una esquina, que en la imagen se veían como un borde artificial.
   function bgAt(P, X, Y) {
     if (!P.sub) return 0;
-    const yd = P.id === 'ivc' || P.id === 'schv' ? Math.min(13.5, Math.max(4.6 + 0.035 * X * X, 13.5 - 3.4 * (X - 0.6))) : 6.4 + 0.035 * X * X;
+    if (P.id === 'ivc' || P.id === 'schv') {
+      const u = (X + 9) / 11.2, v = (Y - 3.5) / 10.2, d = (Math.sqrt(u * u + v * v) - 1) * 10.7;
+      return d < -0.11 ? 2 : d < 0.11 ? 3 : 0;
+    }
+    const yd = 6.4 + 0.035 * X * X;
     if (Y < yd - 0.12) return 2;
     if (Y < yd + 0.1) return 3;
     return 0;
