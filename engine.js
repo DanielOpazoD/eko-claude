@@ -123,7 +123,7 @@ const ENGINE = (() => {
         for (let i = 1; i < p.length; i++) {
           const a = p[i - 1], b = p[i], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ml = Math.hypot(mx, my) || 1, ex = b[0] - a[0], ey = b[1] - a[1], el = Math.hypot(ex, ey) || 1e-9;
           const sn = Math.abs(mx * ey - my * ex) / (ml * el);
-          c.globalAlpha = 0.16 + 0.84 * sn * sn;
+          c.globalAlpha = 0.40 + 0.60 * sn * sn; // el piso evita que los velos abiertos desaparezcan en las vistas apicales
           c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
         }
         c.globalAlpha = 1;
@@ -402,7 +402,7 @@ const ENGINE = (() => {
       if (g2 < 1e-6) { SP[i] = 0; continue; }
       const sa = (RS[i + 1] - RS[i - 1]) / (2 * ds), sl = (RS[br * NS + s] - RS[bl * NS + s]) / w, s2 = sa * sa + sl * sl;
       const c2 = s2 > 1e-9 ? sa * sa / s2 : ga * ga / g2;
-      SP[i] = Math.sqrt(g2) * ds * c2 * c2 * 1.0;
+      SP[i] = Math.sqrt(g2) * ds * c2 * c2 * 0.8;
     }
     // 5) sombra acústica, reverberación, lóbulos laterales, ruido y compresión
     const side = new Float32Array(NB + 1);
@@ -432,7 +432,7 @@ const ENGINE = (() => {
       for (let b = 0; b < NB; b++) {
         const i = b * NS + s, lo = Math.max(0, b - W), hi = Math.min(NB, b + W + 1);
         const lobe = (side[hi] - side[lo]) / (hi - lo);
-        const n = 0.0035 * Math.sqrt(-2 * Math.log(Math.random()));
+        const n = 0.0035 * (1 + 0.7 * s / NS) * Math.sqrt(-2 * Math.log(Math.random())); // el ruido electrónico pesa más en profundidad
         const amp = Math.sqrt(EN[i] + 0.006 * lobe) + 0.05 * Math.exp(-ds * s) + P.clut * CLUT[i] * Math.exp(-ds * s / 3.2) * (0.6 + 0.4 * Math.sin(0.07 * b + 0.9));
         const v = compress((amp + n) * g[s], P);
         polar[i] = P.pers * polarPrev[i] + (1 - P.pers) * v;

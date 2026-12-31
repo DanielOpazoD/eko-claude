@@ -53,24 +53,32 @@ const HEART4D = (() => {
     const g = { s: S.s, hr: S.T, S };
     g.ZbS = L0 - S.dS; g.ZbL = L0 - S.dL; g.zbR = x => { const m = Math.max(0.9 * S.dS, 0.72 * S.dR); return L0 - 0.85 - (m + (S.dR - m) * cl01((-x - 2.3) / 3.0)); }; g.ZbR = g.zbR(-3.81);
     // anillo tricuspídeo inclinado en sístole: el borde septal baja como el septo (≈MAPSE septal) y el lateral con el TAPSE
-    g.R = S.lvid / 2; g.Ram = 1.42 + 0.1 * S.phi; g.ivs = S.ivs; g.pw = S.pw;
+    g.R = S.lvid / 2; g.rLvot = PHYS.P.lvot / 2; g.Ram = 1.42 + 0.1 * S.phi; g.ivs = S.ivs; g.pw = S.pw;
     g.Cm = [0.46, -0.39];
     g.ua = nrm([-0.17, 0.2, 1]);
     // raíz aórtica: el anillo aórtico toca el anillo mitral anterior (continuidad mitroaórtica); el velo anterior
     // mitral y la pared posterior de la aorta se unen por la cortina fibrosa entre los velos no coronario e izquierdo
     { const d = [-0.766, 0.643], D = 2.42; g.Ca0 = [g.Cm[0] + d[0] * D, g.Cm[1] + d[1] * D, g.ZbS + 0.15]; g.dAS = [d[0], d[1], 0]; }
-    g.lvo0 = sub(g.Ca0, mul(g.ua, 2.3));
+    // tracto de salida: el primer centímetro bajo el anillo sigue el eje de la aorta; más abajo el eje se inclina hacia
+    // el centro de la cavidad (unos 30° con el eje largo, como el ángulo aortoseptal real). Así el canal conserva su
+    // diámetro en sístole, cuando la cavidad se achica y el septo basal engruesa, en vez de quedar tapado por el septo.
+    g.lvo1 = sub(g.Ca0, mul(g.ua, 1.0));
+    g.lvo0 = [g.Cm[0] - 0.766 * 0.75, g.Cm[1] + 0.643 * 0.75, g.ZbS - 2.4];
+    g.lvoP = [g.lvo0, g.lvo1, g.Ca0]; g.lvoL = len(sub(g.lvo1, g.lvo0));
     // VD: la pared libre se acerca al septo un tercio en sístole y el infundíbulo se contrae otro tanto; con el TAPSE
     // da un cambio de área de ~54 % en 4 cámaras y una fracción de eyección 3D de ~52 % (antes 67 % y 55 %)
-    g.H0 = 3.0 * (0.68 + 0.32 * S.phiR); g.trv = 0.33 + 0.15 * (1 - S.phiR);
+    g.H0 = 3.0 * (0.68 + 0.32 * S.phiR); g.Hinf = 1.1 + 0.55 * (1 - S.phiR); g.trv = 0.33 + 0.15 * (1 - S.phiR);
     // aurículas
     // el techo auricular casi no se mueve: el anillo baja en sístole y la aurícula se alarga (llenado auricular)
     // tamaños según guías (AI máx. ~50 mL, mín. ~28 mL; AD algo menor); ambas comparten el tabique interauricular
     const roofL = L0 + 4.5 - 0.4 * S.dL, roofR = L0 - 0.85 + 4.0 - 0.4 * S.dR;
-    g.la = [2.05 + 0.75 * S.psi, S.la / 2 + 0.25, (roofL - g.ZbL) / 2 + 0.05];
-    g.Cla = [0.42, -0.85, (roofL + g.ZbL) / 2];
+    // la raíz aórtica se apoya en la cara anterior de la AI y le quita parte del diámetro: la pared posterior se lleva
+    // hacia atrás para que el anteroposterior medido detrás de la raíz (modo M) sea el de la tabla
+    g.la = [2.05 + 0.75 * S.psi, S.la / 2 + 0.25 + LAP, (roofL - g.ZbL) / 2 + 0.05];
+    g.Cla = [0.42, -0.85 - LAP, (roofL + g.ZbL) / 2];
     g.ra = [1.8 + 0.28 * S.psiR, 1.65 + 0.23 * S.psiR, (roofR - g.ZbR) / 2 + 0.05];
-    g.Ct = [-3.81, -1.77, g.ZbR]; g.Rt = 1.5;
+    // anillo tricuspídeo: se achica ~20 % en sístole; el borde septal queda fijo y el lateral se acerca al septo
+    g.Rt = 1.62 * (0.86 + 0.14 * S.phiR); g.Ct = [-2.25 - g.Rt, -1.77, g.ZbR]; g.hIn = 1.9;
     g.Cra = [-3.9, -1.55, (roofR + g.ZbR) / 2];
     // los cuerpos auriculares se apoyan contra la raíz aórtica (la AI justo detrás, la AD a su derecha), de modo que
     // un plano apical inclinado hacia delante (5 cámaras) corta la raíz y las dos aurículas a la vez
@@ -88,7 +96,7 @@ const HEART4D = (() => {
     // delante, a la izquierda y más alta que la aórtica; el infundíbulo distal y la válvula pulmonar bajan menos que la
     // base en sístole (anclados al tronco pulmonar)
     g.rvot = [arc(176, 3.3, g.ZbR - 1.3), arc(150, 3.1, g.ZbS - 0.4), arc(122, 2.95, g.ZbS + 0.45 + 0.55 * S.dS), arc(100, 2.85, g.ZbS + 1.1 + 0.7 * S.dS), arc(86, 2.8, g.ZbS + 1.6 + 0.8 * S.dS)];
-    { const k = 0.66 + 0.34 * S.phiR; g.rvotR = [1.25 * k, 1.2 * k, 1.15 * (0.92 + 0.08 * k), 1.1, 1.05]; }
+    { const k = 0.84 + 0.16 * S.phiR; g.rvotR = [1.25 * (0.6 + 0.4 * S.phiR), 1.2 * k, 1.15 * (0.92 + 0.08 * k), 1.1, 1.05]; }
     g.Cpv = g.rvot[4]; g.paD = nrm(add(nrm(sub(g.rvot[4], g.rvot[3])), [0.63, 0.16, 0.77]));
     g.Bpa = add(g.Cpv, mul(g.paD, 3.2));
     g.lpa = [g.Bpa, add(g.Bpa, mul(nrm([0.75, -0.55, 0.35]), 2.2))];
@@ -109,21 +117,35 @@ const HEART4D = (() => {
     // orejuela derecha: ancha y triangular, sale de la cara anterior de la AD y abraza el lado derecho de la raíz aórtica
     g.raa0 = [g.Cra[0] + 0.6, g.Cra[1] + g.ra[1] * 0.8, g.Cra[2] + 0.2]; g.raaD = nrm([0.3, 0.9, -0.3]);
     g.ivc0 = add(CraF, mul(BODY.inf, 1.5)); g.ivc1 = add(g.ivc0, mul(BODY.inf, 8)); g.ivcR = S.ivc / 2;
+    // vena cava inferior: no es un tubo recto ni de calibre uniforme. Se curva hacia atrás al alejarse del corazón (tramo
+    // retrohepático), es algo más angosta al cruzar el diafragma, alcanza su calibre de referencia a 2 cm de la aurícula
+    // (donde se mide) y se afina hacia caudal. El colapso inspiratorio es máximo en el sitio de medición.
+    { const A0 = [0.77, -0.16, 0.62], A = nrm(sub(A0, mul(BODY.inf, dot(A0, BODY.inf)))); g.ivcA = A;
+      g.ivcP = [[0, 0], [2.7, 0.12], [5.4, 0.5], [8, 1.1]].map(q => add(add(g.ivc0, mul(BODY.inf, q[0])), mul(A, q[1])));
+      g.ivcE = PHYS.P.ivcExp / 2;
+      // vena hepática media: desemboca en la cava justo bajo el diafragma, dentro del plano del eje largo de la cava
+      const m0 = add(g.ivc0, mul(BODY.inf, 1.5)), um = nrm(add(mul(A, -0.82), mul(BODY.inf, 0.57)));
+      g.hvm = [m0, add(m0, mul(um, 4.6))];
+      // rama portal: cruza el plano de la cava por delante de ella; pared brillante
+      const n = nrm(cross(BODY.inf, A)), pc = add(add(g.ivc0, mul(BODY.inf, 5.3)), mul(A, -2.6));
+      g.pvh = [sub(pc, mul(n, 2.5)), add(pc, mul(n, 2.5))]; }
     g.svc0 = add(CraF, mul(BODY.sup, 1.5)); g.svc1 = add(g.svc0, mul(BODY.sup, 4.5));
     g.ivcS = add(g.ivc0, mul(BODY.inf, 1.2)); g.svcS = add(g.svc0, mul(BODY.sup, 1.5));
     // vena hepática: nace en el hígado, por delante y a la derecha de la cava, y desemboca en ella 2 cm bajo la aurícula.
     // Queda fuera del plano sagital de la cava y entra en él al rotar unos 25° (vista subcostal de venas hepáticas).
     { const h0 = add(g.ivc0, mul(BODY.inf, 2.0)), u = nrm(add(add(mul(BODY.post, -0.78), mul(BODY.inf, 0.40)), mul(BODY.right, 0.36)));
       g.hv = [h0, add(h0, mul(u, 4.5))]; }
-    g.daoC = add(ClaF, mul(BODY.post, S.la / 2 + 2.0)); g.dao0 = add(g.daoC, mul(BODY.sup, 2.5)); g.dao1 = add(g.daoC, mul(BODY.sup, -11));
-    const csPt = (a, dz) => { const d = dirXY(a); return [g.Cm[0] + 2.4 * d[0], g.Cm[1] + 2.4 * d[1], g.ZbL + dz]; };
+    g.daoC = add(ClaF, mul(BODY.post, S.la / 2 + 2.0 + 2 * LAP)); g.dao0 = add(g.daoC, mul(BODY.sup, 2.5)); g.dao1 = add(g.daoC, mul(BODY.sup, -11));
+    const csPt = (a, dz) => { const d = dirXY(a); return [g.Cm[0] + 2.1 * d[0], g.Cm[1] + 2.1 * d[1], g.ZbL + dz]; };
     g.cs = [csPt(-10, 0.35), csPt(-45, 0.35), csPt(-80, 0.4), csPt(-110, 0.45), [-2.3, -2.2, g.ZbR + 0.65]];
     // músculos papilares (en coordenadas polares locales del VI)
-    g.pm = [{ th: 40, z: 0.46 * g.ZbL }, { th: 258, z: 0.44 * g.ZbS }].map(p => {
-      const rc = g.R * prof(p.z / ((g.ZbS + g.ZbL) / 2));
-      const c = [Math.cos(p.th * D2R) * (rc - 0.36), Math.sin(p.th * D2R) * (rc - 0.36), p.z];
-      const rad = [Math.cos(p.th * D2R), Math.sin(p.th * D2R), 0], tan = [-rad[1], rad[0], 0];
-      return { c, rad, tan, a: 0.55, b: 0.6, h: 1.25 * (0.92 + 0.08 * S.phi), tip: add(c, [0, 0, 1.15]) };
+    // Cada uno es un dedo de miocardio que nace de la pared en la unión del tercio apical con el medio y sube hacia la
+    // base pegado al endocardio; solo la cabeza queda libre en la cavidad. Su posición se mide desde el endocardio local
+    // (radio de la cavidad a esa altura y en esa fase), para que siga unido a la pared en todo el ciclo.
+    g.pm = [{ th: 40, z: 0.44 * g.ZbL }, { th: 258, z: 0.42 * g.ZbS }].map(p => {
+      const h = 1.3 * (0.9 + 0.1 * S.phi), k = 1.14 - 0.14 * S.phi, zt = p.z + 0.9 * h;
+      const rT = g.R * prof(zt / ((g.ZbS + g.ZbL) / 2)) - pmD(0.9);
+      return { th: p.th, z: p.z, h, a: 0.36 * k, b: 0.42 * k, tip: [Math.cos(p.th * D2R) * rT, Math.sin(p.th * D2R) * rT, zt] };
     });
     // banda moderadora: del septo (lado VD) a la pared libre
     // cruza el tercio apical casi en el plano de 4 cámaras, donde se ve como una banda y no como un punto
@@ -150,6 +172,8 @@ const HEART4D = (() => {
     LP.Zb = Zb; LP.q = q; LP.r = r; LP.th = th; LP.rc = rc; LP.wt = wt;
     return LP;
   }
+  // profundidad del eje del papilar bajo el endocardio: de la base (w = -1) a la cabeza (w = 1)
+  function pmD(w) { return 0.16 + 0.24 * (w + 1); }
   const TA = 105, TB = 248;
   function rvH(g, th, z) {
     if (th < TA || th > TB) return 0;
@@ -158,7 +182,12 @@ const HEART4D = (() => {
     // libre se junta con el septo a media altura; hacia la cara inferior (4 cámaras) llega cerca del ápex
     const w = 1 - sm((th - 150) / 45);
     const k = 0.5 * (1 - sm((z - (g.ZbR - 3.0)) / 2.2)), b = Math.max(0, 1 - Math.abs(th - 140) / 30), cb = 1 - k * b * b * (3 - 2 * b);
-    return g.H0 * Math.pow(sm((z - 0.1 - 2.2 * w) / (3.4 + 2.2 * w)), 0.62 + 0.5 * w) * c * cb;
+    // infundíbulo: por delante del septo basal y de la raíz aórtica la pared libre queda ~1 cm más lejos y casi no se
+    // acerca en sístole, de modo que el tracto de salida del VD sigue abierto y unido al cuerpo en todo el ciclo
+    const an = Math.max(0, 1 - Math.abs(th - 138) / 34), inf = g.Hinf * an * an * (3 - 2 * an) * sm((z - (g.ZbR - 2.1)) / 2.1);
+    // forma triangular: el VD es más ancho en su tercio basal y se afina hacia el ápex
+    const tri = 0.8 + 0.42 * cl01((z - 2.2) / (g.ZbR - 3.4));
+    return g.H0 * tri * Math.pow(sm((z - 0.1 - 2.2 * w) / (4.0 + 1.6 * w)), 0.75 + 0.37 * w) * c * cb + inf;
   }
 
   // distancia de un punto a un segmento y posición a lo largo
@@ -169,6 +198,22 @@ const HEART4D = (() => {
     return Math.hypot(p[0] - a[0] - t * ex, p[1] - a[1] - t * ey, p[2] - a[2] - t * ez);
   }
   let plIdx = 0, plT = 0;
+  // tubo de radio variable entre a y b (r0 en a, r1 en b): distancia con signo a su pared
+  function dTap(p, a, b, r0, r1) {
+    const ab = sub(b, a), t = cl01(dot(sub(p, a), ab) / dot(ab, ab));
+    return len(sub(p, add(a, mul(ab, t)))) - (r0 + (r1 - r0) * t);
+  }
+  // radio de la cava inferior a s cm de la aurícula
+  function ivcRad(g, s) {
+    const k = 0.9 + 0.1 * sm(s / 2.2) - 0.2 * sm((s - 3) / 5), c = 0.55 + 0.45 * Math.exp(-((s - 2) / 1.6) * ((s - 2) / 1.6));
+    return Math.max(0.12, g.ivcE * k - (g.ivcE - g.ivcR) * c);
+  }
+  function dIvc(p, g) {
+    let best = 1e9, s0 = 0; const P = g.ivcP;
+    for (let i = 0; i + 1 < P.length; i++) { const ab = sub(P[i + 1], P[i]), L = len(ab), t = cl01(dot(sub(p, P[i]), ab) / (L * L));
+      const d = len(sub(p, add(P[i], mul(ab, t)))) - ivcRad(g, s0 + t * L); if (d < best) best = d; s0 += L; }
+    return best;
+  }
   function dPoly(p, pts) {
     let best = 1e9;
     for (let i = 0; i < pts.length - 1; i++) { const d = dSeg(p, pts[i], pts[i + 1]); if (d < best) { best = d; plIdx = i; plT = segT; } }
@@ -177,18 +222,21 @@ const HEART4D = (() => {
   const ell = (p, c, a) => { const x = (p[0] - c[0]) / a[0], y = (p[1] - c[1]) / a[1], z = (p[2] - c[2]) / a[2]; return x * x + y * y + z * z; };
   const ellW = (p, c, a, w) => ell(p, c, [a[0] + w, a[1] + w, a[2] + w]);
   // aurículas: el lado del tabique se alarga para que ambas se toquen y el tabique las separe
-  const IAX = 1.4;
+  const IAX = 1.4, LAP = 0.32, KCS = 0.25;
   // aurícula en forma de pera: nace del anillo AV con su mismo diámetro y se ensancha sin cuello hacia la mitad,
   // de modo que su pared continúa la pared ventricular en el anillo (en vez de una esfera apoyada sobre él)
-  const atr = (p, c, a, cA, rA, sd, w) => {
+  const atr = (p, c, a, cA, rA, sd, w, fun) => {
     const H = 2 * a[2], z0 = c[2] - a[2], s = (p[2] - z0) / H;
     if (s < -w / H) return 9;
     const ss = Math.max(0, s);
     let q;
-    if (ss < 0.5) { const q0 = Math.min(0.98, rA / (0.5 * (a[0] + a[1]))); q = q0 + (1 - q0) * Math.sin(Math.PI / 2 * Math.pow(ss / 0.5, 0.8)); }
+    if (ss < 0.5) { const q0 = Math.min(0.98, rA / (0.5 * (a[0] + a[1]))); q = q0 + (1 - q0) * Math.sin(Math.PI / 2 * Math.pow(ss / 0.5, fun ? 1.8 : 0.8)); }
     else { const u = (ss - 0.5) / (0.5 + w / H); q = u >= 1 ? 0 : Math.sqrt(1 - u * u); }
     const t = sm(ss / 0.55), cx = cA[0] + (c[0] - cA[0]) * t, cy = cA[1] + (c[1] - cA[1]) * t;
-    const ax = (sd * (p[0] - cx) > 0 ? a[0] * IAX : a[0]) * q + w, ay = a[1] * q + w;
+    // con embudo (aurícula derecha): junto al anillo la aurícula tiene su mismo ancho y recién más arriba se extiende
+    // hacia el tabique; entre el borde septal del anillo y el tabique interauricular queda el septo auriculoventricular
+    const ix = fun ? 1 + (IAX - 1) * sm(ss / 0.4) : IAX;
+    const ax = (sd * (p[0] - cx) > 0 ? a[0] * ix : a[0]) * q + w, ay = a[1] * q + w;
     if (ax <= 1e-6 || ay <= 1e-6) return 9;
     const X = (p[0] - cx) / ax, Y = (p[1] - cy) / ay; return X * X + Y * Y;
   };
@@ -210,34 +258,40 @@ const HEART4D = (() => {
     else inLVo = z < Zb && r < rc + wt;
     // músculos papilares
     if (inCav || inLVo) for (const m of g.pm) {
-      const d = sub(p, m.c), u = dot(d, m.rad) / m.a, v = dot(d, m.tan) / m.b, w = d[2] / m.h;
-      // forma de lágrima: base ancha unida a la pared, cabeza más fina hacia las cuerdas
-      if (w > -1 && w < 1) { const k = 1 - 0.45 * Math.max(0, w); if (u * u + v * v < (1 - w * w) * k * k) return 8; }
+      const w = (z - m.z) / m.h; if (w <= -1 || w >= 1) continue;
+      let dt = th - m.th; if (dt > 180) dt -= 360; else if (dt < -180) dt += 360;
+      let v = dt * D2R * r / m.b; if (v > 2 || v < -2) continue;
+      // cuerpo unido a la pared por una base más ancha; cabeza más fina y libre hacia las cuerdas
+      const f = Math.pow(1 - w * w, 0.3) * (1 - 0.3 * Math.max(0, w)), dC = pmD(w), rho = rc - r; if (rho < -0.03) continue;
+      let u; if (rho > dC) u = (rho - dC) / m.a; else if (w < 0.85) { u = 0; v /= 1 + 0.9 * (1 - rho / dC) * sm((0.85 - w) / 0.3); } else u = (dC - rho) / m.a;
+      if (u * u + v * v < f * f) return 8;
     }
     // banda moderadora y trabéculas del VD
     const inner = rc + wt, H = z > 0.1 ? rvH(g, th, z) : 0;
     // trabéculas del VD: más gruesas hacia el ápex; se mueven con la pared
     const Hc = H * (1 - 0.16 * (1 - sm((z - 0.5) / 4.2)) * Math.max(0, Math.sin(9 * th * D2R + 4 * z)));
-    const inRVb = Hc > 0.04 && r > inner && r < inner + Hc && z < ZR;
+    // entrada del VD: bajo el anillo tricuspídeo la cavidad llega hasta el borde del anillo (una cúpula de 1,9 cm), de modo
+    // que la pared libre del VD y la pared de la AD se encuentran en el anillo y se mueven con él en todo el ciclo
+    let dIn = 9;
+    { const sT = ZR - z; if (sT > -0.02 && sT < g.hIn) { const k = sT / g.hIn; dIn = Math.hypot(x - g.Ct[0], y - g.Ct[1]) - g.Rt * Math.sqrt(1 - k * k); } }
+    const inRVb = (Hc > 0.04 && r > inner && r < inner + Hc && z < ZR) || (dIn < 0 && r > inner);
     if (inRVb && dSeg(p, g.mb[0], g.mb[1]) < 0.21) return 9;
     if (inCav) return 12;
-    // TSVI
-    const dO = dSeg(p, g.lvo0, g.Ca0), tO = segT;
-    // la luz del TSVI se estrecha hacia abajo y se funde con la cavidad, sin escalón contra el septo
-    const rO = 1.02 * (0.45 + 0.55 * sm(tO / 0.75));
-    // embudo: bajo el anillo la luz solo se abre hacia el septo en su tramo alto; más abajo no pasa del endocardio,
-    // de modo que en sístole el septo basal engrosado no queda excavado por el tracto de salida
-    const enO = z > g.ZbS - 3.2 && tO > 0 && tO < 1, wSO = 0.24 + (g.ivs - 0.24) * sm((1 - tO) * 2.3 / 1.0);
-    const lim = rc + 2.2 * sm((tO - 0.4) / 0.6);
-    if (enO && dO < rO && r < lim) return 12;
-    // entre el tracto de salida y el VD siempre queda al menos el septo membranoso: nunca sangre contra sangre
-    const septO = enO && dO < rO + 0.3 && r < lim + 0.3;
-    // septo basal: rodea el TSVI por delante y se continúa con la pared anterior de la aorta (se adelgaza en el
-    // septo membranoso, bajo la comisura entre los velos coronario derecho y no coronario)
-    if (z > g.ZbS - 3.2 && tO > 0.05 && tO < 1.0) {
-      const c = add(g.lvo0, mul(sub(g.Ca0, g.lvo0), tO)), side = (x - c[0]) * g.dAS[0] + (y - c[1]) * g.dAS[1];
-      if (side > -0.35 && dO < rO + wSO && !inRVb && (z > Zb - 0.3 || r < rc + wt + 0.1)) return 6;
+    // TSVI: canal de diámetro constante (el de la tabla) desde el anillo hasta 1,6 cm más abajo; después se abre hacia la cavidad
+    const dO = dPoly(p, g.lvoP), sO = plIdx === 1 ? 1.0 * (1 - cl01(plT)) : 1.0 + g.lvoL * (1 - cl01(plT));
+    const topO = plIdx === 1 && plT > 1, enO = !topO && z > g.ZbS - 4.2;
+    const rO = g.rLvot;
+    if (enO && dO < rO) return 12;
+    // septo alrededor del tracto de salida: membranoso (2,4 mm) bajo el anillo, muscular desde 1 cm; se continúa con
+    // la pared anterior de la aorta. Nunca queda sangre del VD contra sangre del VI.
+    const wSO = 0.24 + (g.ivs - 0.24) * sm((sO - 0.25) / 0.9);
+    let septO = false;
+    if (enO && dO < rO + wSO && sO < 2.6) {
+      const ax = plIdx === 1 ? g.lvo1 : g.lvo0, bx = plIdx === 1 ? g.Ca0 : g.lvo1, t = cl01(plT);
+      const side = (x - ax[0] - (bx[0] - ax[0]) * t) * g.dAS[0] + (y - ax[1] - (bx[1] - ax[1]) * t) * g.dAS[1];
+      septO = side > -0.35;
     }
+    if (septO && (z > Zb - 0.3 || r < rc + wt + 0.1 || sO < 2.2)) return 6;
     // aorta
     const pa0 = sub(p, g.Ca0), sA = dot(pa0, g.ua);
     if (sA > -0.15 && sA < 7.2) {
@@ -255,8 +309,8 @@ const HEART4D = (() => {
       const zTop = ZR + ext;
       if (z < zTop && Hx > 0.04 && r > inner && r < inner + Hx * (1 - 0.35 * sm((z - ZR) / Math.max(0.3, ext)))) return septO ? 6 : 13;
     }
-    const dR = dPoly(p, g.rvot), rR = g.rvotR[plIdx] + (g.rvotR[plIdx + 1] - g.rvotR[plIdx]) * cl01(plT);
-    const pastPV = plIdx === g.rvot.length - 2 && plT > 1;
+    const dR = dPoly(p, g.rvot), rR = (g.rvotR[plIdx] + (g.rvotR[plIdx + 1] - g.rvotR[plIdx]) * cl01(plT)) * (plIdx === 0 ? Math.sqrt(cl01(plT / 0.45)) : 1);
+    const pastPV = (plIdx === g.rvot.length - 2 && plT > 1) || (plIdx === 0 && plT < 0);
     if (dR < rR && !pastPV) return septO ? 6 : 13;
     // arteria pulmonar
     const pp = sub(p, g.Cpv), sP = dot(pp, g.paD);
@@ -289,39 +343,43 @@ const HEART4D = (() => {
       if (dLaa < rLaa) return 14;
     }
     // aurícula derecha (comunica con el VD solo por el anillo tricuspídeo)
-    const eR = sIA < -tIA ? atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0) : 9;
+    const eR = sIA < -tIA ? atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0, 1) : 9;
     const inTVr = Math.hypot(x - g.Ct[0], y - g.Ct[1]) < g.Rt && z > ZR - 0.02 && z < ZR + 0.6;
     if ((eR < 1 && z > ZR + 0.12) || inTVr) return 15;
-    if (Math.abs(sIA) <= tIA && ((z > Zb + 0.12 && atr(p, g.Cla, g.la, g.Cm, g.Ram, -1, 0) < 1) || (z > ZR + 0.12 && atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0) < 1))) return 23;
+    if (Math.abs(sIA) <= tIA && ((z > Zb + 0.12 && atr(p, g.Cla, g.la, g.Cm, g.Ram, -1, 0) < 1) || (z > ZR + 0.12 && atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0, 1) < 1))) return 23;
     // venas
     let dPV = 1e9; if (!HIDE.pv) for (const v of g.pvs) dPV = Math.min(dPV, dSeg(p, v[0], v[1]));
     if (dPV < 0.55) return 18;
-    const dI = SUBV ? Math.min(dSeg(p, g.ivc0, g.ivc1) - g.ivcR, dSeg(p, g.svc0, g.svc1) - 0.85, dSeg(p, g.hv[0], g.hv[1]) - 0.45)
+    const dI = SUBV ? Math.min(dIvc(p, g), dSeg(p, g.svc0, g.svc1) - 0.85, dSeg(p, g.hv[0], g.hv[1]) - 0.45, dTap(p, g.hvm[0], g.hvm[1], 0.42, 0.2))
       : Math.min(dSeg(p, g.ivc0, g.ivcS) - g.ivcR, dSeg(p, g.svc0, g.svcS) - 0.85);
     if (dI < 0 && !HIDE.vc) return 19;
+    const dPo = SUBV && !HIDE.vc ? dSeg(p, g.pvh[0], g.pvh[1]) - 0.4 : 9;
+    if (dPo < 0) return 19;
     const dD = dSeg(p, g.dao0, g.dao1);
     if (dD < 1.0) return 20;
     const dC = dPoly(p, g.cs);
-    if (dC < 0.33) return 21;
+    if (dC < 0.4) return 21;
     // miocardio
     if (inLVo) return 6;
     if (z > -0.1 && th > TA - 9 && th < TB + 9 && z < ZR + 0.24) {
       const tw = g.trv * sm((z + 0.3) / 0.9);
       if (r > inner - 0.02 && r < inner + H + tw) return 7;
     }
+    if (dIn < g.trv && r > inner - 0.02) return 7;
     // paredes auriculares y vasculares
     if (atr(p, g.Cla, g.la, g.Cm, g.Ram, -1, 0.2) < 1 && z > Zb - 0.05 && sIA > -tIA) return 10;
-    if (atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0.2) < 1 && z > ZR - 0.05 && sIA < tIA) return 10;
+    if (atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0.2, 1) < 1 && z > ZR - 0.05 && sIA < tIA) return 10;
     if (dLaa < rLaa + 0.15 || dRaa < rRaa + 0.15) return 10;
-    if (dPV < 0.7 || (dI < 0.16 && !HIDE.vc) || dC < 0.45) return 10;
-    if (dD < 1.22) return 11;
+    if (dPV < 0.7 || (dI < 0.16 && !HIDE.vc) || dC < 0.52 || dPo < 0.2) return 10;
+    if (dD < 1.2) return 11;
     // pericardio sobre los ventrículos y grasa alrededor de aurículas y grandes vasos
     if (z < Zb + 0.35) {
       if (z <= 0) { const w0 = wt + 0.22, wa = (wt * 1.15) + 0.22; if ((r * r) / (w0 * w0) + (z * z) / (wa * wa) < 1) return 4; }
       else if (r < inner + 0.22) return 4;
     }
     if (z > -0.1 && th > TA - 14 && th < TB + 14 && z < ZR + 0.45 && r < inner + H + g.trv + 0.22) return 4;
-    if (atr(p, g.Cla, g.la, g.Cm, g.Ram, -1, 0.45) < 1 || atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0.45) < 1) return 5;
+    if (dIn < g.trv + 0.22) return 4;
+    if (atr(p, g.Cla, g.la, g.Cm, g.Ram, -1, 0.45) < 1 || atr(p, g.Cra, g.ra, g.Ct, g.Rt, 1, 0.45, 1) < 1) return 5;
     return 0;
   }
 
@@ -336,15 +394,15 @@ const HEART4D = (() => {
     const Cm3 = [g.Cm[0], g.Cm[1], (zb(g.Cm[0]))];
     const toAo = Math.atan2(g.Ca0[1] - g.Cm[1], g.Ca0[0] - g.Cm[0]) / D2R;
     // el plano del anillo mitral se toma perpendicular a z; las bisagras siguen la altura local del anillo (silla)
-    const mv = { C: Cm3, ax: [0, 0, -1], R: g.Ram, o: S.omv, u1: [1, 0, 0], u2: [0, 1, 0], hz: zb, cd: 0.6, kap: 0.12, shift: mul(dirXY(toAo + 180), 0.32), rOut: 0.32, bow: 0.12,
-      leaf: [{ a0: toAo - 62, a1: toAo + 62, L: 2.2, Le: 0.85, rOut: 0.36 }, { a0: toAo + 62, a1: toAo + 298, L: 1.35, Le: 0.6, rOut: 0.08 }], key: 'omv' };
+    const mv = { C: Cm3, ax: [0, 0, -1], R: g.Ram, o: S.omv, u1: [1, 0, 0], u2: [0, 1, 0], hz: zb, cd: 0.6, kap: 0.12, shift: mul(dirXY(toAo + 180), 0.4), rOut: 0.32, bow: 0.12,
+      leaf: [{ a0: toAo - 62, a1: toAo + 62, L: 2.2, Le: 0.85, rOut: 0.22 }, { a0: toAo + 62, a1: toAo + 298, L: 1.5, Le: 0.6, rOut: 0.08 }], key: 'omv' };
     const tvC = g.Ct, toLV = Math.atan2(-tvC[1], -tvC[0]) / D2R;
     const tv = { C: tvC, ax: [0, 0, -1], R: g.Rt, o: S.otv, u1: [1, 0, 0], u2: [0, 1, 0], hz: x => g.zbR(x), cd: 0.55, kap: 0.12, shift: [0, 0, 0], rOut: 0.3, bow: 0.1,
       leaf: [{ a0: toLV - 55, a1: toLV + 60, L: 1.5, Le: 0.6 }, { a0: toLV + 60, a1: toLV + 185, L: 2.0, Le: 0.7 }, { a0: toLV + 185, a1: toLV + 305, L: 1.45, Le: 0.6 }], key: 'otv' };
     // aórtica: velo coronario derecho hacia delante (hacia el TSVD); no coronario hacia atrás y a la derecha (junto al
     // tabique interauricular), izquierdo hacia atrás y a la izquierda; ambos posteriores descansan sobre
     // la cortina mitroaórtica. Las bisagras forman una corona: nadir en el anillo, comisuras ~1,6 cm más arriba, en la unión sinotubular.
-    const av = valveDef(g.Ca0, g.ua, 1.08, S.oav, [], { cd: 0.9, crown: 1.6, kap: 0.0, shift: [0, 0, 0], rOut: 0.12, bow: 0.16, key: 'oav', rh: aoR });
+    const av = valveDef(g.Ca0, g.ua, 1.08, S.oav, [], { cd: 0.7, crown: 1.8, kap: 0.0, shift: [0, 0, 0], rOut: 0.12, bow: 0.16, key: 'oav', rh: aoR });
     { const v = dirXY(160), fA = Math.atan2(dot(v, av.u2), dot(v, av.u1)) / D2R;
       av.leaf = [0, 120, 240].map(k => ({ a0: fA + k - 59, a1: fA + k + 59, L: 1.25, Le: 1.0 })); }
     const pv = valveDef(g.Cpv, g.paD, 1.0, S.opv, [30, 150, 270].map(a => ({ a0: a + 2, a1: a + 118, L: 1.0, Le: 0.7 })), { cd: 0.58, crown: 0.9, kap: 0.0, shift: [0, 0, 0], rOut: 0.12, bow: -0.08, key: 'opv' });
@@ -359,17 +417,22 @@ const HEART4D = (() => {
           const cr = V.crown ? V.crown * (1 - Math.sin(Math.PI * f)) : 0;
           let h = add(V.C, mul(rad, V.rh ? V.rh(cr) * 0.98 : V.R)); if (V.hz) h[2] = V.hz(h[0]); if (cr) h = add(h, mul(V.ax, cr));
           // semilunares: el borde libre cerca de la comisura queda casi a la altura de la comisura
-          const K = add(add(add(V.C, mul(V.ax, V.cd + (V.rh ? 0.35 * cr : 0))), mul(rad, V.R * V.kap)), V.shift);
+          const K = add(add(add(V.C, mul(V.ax, V.cd + (V.rh ? 0.55 * cr : 0))), mul(rad, V.R * V.kap)), V.shift);
           if (V.hz) K[2] = V.hz(V.C[0]) + V.ax[2] * V.cd;
           const L = V.rh ? len(sub(K, h)) * 1.03 : lf.Le + (lf.L - lf.Le) * Math.pow(Math.sin(Math.PI * f), 0.7);
           const dc = nrm(sub(K, h)), dop = nrm(add(V.ax, mul(rad, lf.rOut != null ? lf.rOut : V.rOut)));
           const d = nrm(mix(dc, dop, V.o));
           const bowD = mul(V.ax, -V.bow * (1 - V.o));
           const row = [];
-          for (let j = 0; j < nv; j++) { const v = j / (nv - 1); row.push(add(add(h, mul(d, L * v)), mul(bowD, 4 * v * (1 - v)))); }
+          // velos auriculoventriculares cerrados: lo que sobra de velo más allá del punto de cierre baja hacia el ápex,
+          // apoyado contra el velo opuesto (zona de coaptación), en vez de cruzarse con él
+          const sK = V.rh ? 1e9 : len(sub(K, h)) * 0.97 + (L - len(sub(K, h)) * 0.97) * V.o, d2 = nrm(mix(V.ax, d, V.o));
+          for (let j = 0; j < nv; j++) { const v = j / (nv - 1), sv = L * v;
+            const q = sv <= sK ? add(h, mul(d, sv)) : add(add(h, mul(d, sK)), mul(d2, sv - sK));
+            row.push(add(q, mul(bowD, 4 * v * (1 - v)))); }
           P.push(row);
         }
-        V.grids.push({ P, nu, nv });
+        V.grids.push({ P, nu, nv, li: V.grids.length });
       }
       out.push(V);
     }
@@ -378,11 +441,11 @@ const HEART4D = (() => {
     for (const gr of mv.grids) for (const i of [2, 5, 9, 12]) {
       const tip = gr.P[i][gr.nv - 1];
       const pm = len(sub(tip, g.pm[0].tip)) < len(sub(tip, g.pm[1].tip)) ? g.pm[0] : g.pm[1];
-      ch.push([add(pm.tip, mul(nrm(sub(tip, pm.tip)), 0.15)), tip]);
+      ch.push([add(pm.tip, mul(nrm(sub(tip, pm.tip)), 0.15)), tip, 'omv']);
     }
     const lpF = lvPolar(g, Math.cos(222 * D2R) * 5, Math.sin(222 * D2R) * 5, g.ZbR - 3.2);
     const rF = lpF.rc + lpF.wt + rvH(g, 222, g.ZbR - 3.2) * 0.8, tvPM = [Math.cos(222 * D2R) * rF, Math.sin(222 * D2R) * rF, g.ZbR - 3.2];
-    for (const gr of tv.grids) for (const i of [3, 7, 11]) ch.push([tvPM, gr.P[i][gr.nv - 1]]);
+    for (const gr of tv.grids) for (const i of [3, 7, 11]) ch.push([tvPM, gr.P[i][gr.nv - 1], 'otv']);
     out.chords = ch;
     return out;
   }
@@ -469,12 +532,14 @@ const HEART4D = (() => {
       // A4C con angulación posterior (Mitchell 2019): el plano baja hacia la cara inferior hasta el surco
       // auriculoventricular; desaparece la mitral y aparece el seno coronario a lo largo, hasta la AD
       case 'a4ccs': { const b = basePose('a4c'), t = mix(mix(g.cs[1], g.cs[4], 0.5), mix(g.cs[2], g.cs[3], 0.5), 0.55);
-        p = through(b.o, sub(g.cs[1], g.cs[4]), t); p.depth = 17; p.hide = { pv: 1 }; break; }
+        p = through(b.o, sub(g.cs[1], g.cs[4]), mix(t, add(atria, [0, 0, -2.5]), KCS)); p.depth = 17; p.hide = { pv: 1 }; break; }
       case 'a5c': {
-        // 5 cámaras: desde el 4C se inclina el haz hacia anterior (~8°) y se rota ~5°: entra el TSVI con la válvula y la
+        // 5 cámaras: desde el 4C se rota ~5° y se inclina el haz hacia anterior hasta que el plano pasa por el centro del
+        // tracto de salida, 0,6 cm bajo el anillo aórtico: el canal se ve con todo su diámetro, con la válvula y la
         // aorta ascendente en el centro, y quedan a los lados la AI (bajo el velo anterior mitral) y la AD
-        const b = basePose('a4c'), pv = add(b.o, mul(b.a, 0.3)), e = rotAx(b.e, b.a, -5 * D2R), a = rotAx(b.a, e, -8 * D2R);
-        p = { o: sub(pv, mul(a, 0.3)), a, e }; p.depth = 16; p.hide = { vc: 1, pa: 1 }; break; }
+        const b = basePose('a4c'), e0 = rotAx(b.e, b.a, -5 * D2R), Pt = sub(g.Ca0, mul(g.ua, 0.6));
+        const t4 = add(atria, [0, 0, -2.5]);
+        p = through(oAp, e0, add(Pt, mul(e0, dot(sub(t4, Pt), e0)))); p.depth = 16; p.hide = { vc: 1, pa: 1 }; break; }
       case 'a2c': p = through(oAp, dirXY(90), add(g.Cla0, [0, 0, -1.5])); p.depth = 17; p.hide = { pa: 1 }; break;
       case 'a3c': p = through(oAp, dirXY(140), mix(add(g.Ca0, mul(g.ua, 1.5)), g.Cla0, 0.5)); p.depth = 17; p.hide = { pv: 1, rv: 1 }; break;
       case 'plax': {
@@ -483,16 +548,19 @@ const HEART4D = (() => {
         const a0 = dirXY(-40), e0 = [0, 0, 1], t = -10 * D2R, a = nrm(sub(mul(a0, Math.cos(t)), mul(e0, Math.sin(t)))), e = nrm(add(mul(e0, Math.cos(t)), mul(a0, Math.sin(t))));
         const c = [0, 0, 7.0]; p = { o: sub(c, mul(a, 8.3)), a, e, hide: { pv: 1 } }; p.depth = 16; break; }
       case 'psaxmv': case 'psaxpm': case 'psaxap': {
-        // el haz sube ~8° hacia atrás: el corte queda más apical por delante (lado del VD), como en el eje corto real
-        const z = id === 'psaxmv' ? 6.4 : id === 'psaxpm' ? 3.7 : 1.7, a = id === 'psaxmv' ? nrm(add(dirXY(-40), [0, 0, 0.22])) : dirXY(-40), c = [0, 0, z];
-        p = { o: sub(c, mul(a, id === 'psaxap' ? 6.0 : 7.3)), a, e: dirXY(50) }; p.depth = 14; break;
+        // eje corto mitral: el plano queda bajo el anillo mitral en todo el ciclo (la base baja ~1,4 cm en sístole) y se
+        // inclina hacia el lado derecho, donde el anillo tricuspídeo es más apical y baja más: así se ven los velos
+        // mitrales abiertos en diástole y cerrados en sístole, sin entrar en las aurículas
+        const mv = id === 'psaxmv', z = mv ? 6.2 : id === 'psaxpm' ? 3.7 : 1.7, a = mv ? nrm(add(dirXY(-40), [0, 0, 0.08])) : dirXY(-40), c = [0, 0, z];
+        const e0 = mv ? add(dirXY(50), [0, 0, 0.2]) : dirXY(50), e = nrm(sub(e0, mul(a, dot(e0, a))));
+        p = { o: sub(c, mul(a, id === 'psaxap' ? 6.0 : 7.3)), a, e }; p.depth = 14; if (mv) p.hide = { tv: 1 }; break;
       }
       case 'psaxav': {
-        const n = g.ua, c = add(g.Ca0, mul(n, 0.9)); // a la altura de la coaptación: signo de Mercedes con tres líneas
+        const n = g.ua, c = add(g.Ca0, mul(n, 0.8)); // a la altura de la coaptación: signo de Mercedes con tres líneas
         let a = dirXY(-40); a = nrm(sub(a, mul(n, dot(a, n))));
         const e = nrm(cross(n, a)); const e2 = dot(e, dirXY(50)) > 0 ? e : mul(e, -1);
         // el plano se rota ~30° sobre el haz para que entren a la vez la tricúspide, el TSVD, la válvula pulmonar y el tronco
-        const pv = sub(c, mul(a, 6.3)), e3 = rotAx(e2, a, 30 * D2R), a3 = a;
+        const pv = sub(c, mul(a, 6.3)), e3 = rotAx(e2, a, 26 * D2R), a3 = a;
         p = { o: sub(pv, mul(a3, 0.3)), a: a3, e: e3 }; p.depth = 13; p.hide = { vc: 1, pv: 1, laa: 1 }; break;
       }
       // paraesternal del tracto de entrada del VD (foco en tricúspide): transductor un espacio intercostal más abajo que
@@ -629,27 +697,33 @@ const HEART4D = (() => {
     return shapes;
   }
   // intersección de las válvulas y cuerdas con el plano (banda de ±0,1 cm = espesor del haz)
+  const SLAB = 0.3;
   function valveShapes(P, g) {
     const sh = [];
     for (const V of g.valves) for (const gr of V.grids) {
+      if (P.hide && P.hide.tv && V.key === 'otv') continue; // el plano inclinado del eje corto mitral corta la cúpula tricuspídea cerrada como un anillo
       const { P: Pg, nu, nv } = gr, F = new Float32Array(nu * nv), Fb = new Float32Array(nu * nv), bw = V.rh || V.key === 'opv' ? 0.03 : 0.1;
       let mn = 1e9;
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const d = dot(sub(Pg[i][j], P.o), P.n); F[j * nu + i] = d; Fb[j * nu + i] = Math.abs(d) - bw; mn = Math.min(mn, Math.abs(d)); }
-      if (mn > 0.15) continue;
+      // el corte tiene espesor (unos 6 mm en elevación): un velo que queda a menos de 3 mm del plano también se ve,
+      // por su borde más cercano; sin esto las válvulas desaparecen del eje corto cuando la base se desplaza
+      let lo = 1e9, hi = -1e9; for (let q = 0; q < F.length; q++) { if (F[q] < lo) lo = F[q]; if (F[q] > hi) hi = F[q]; }
+      if (lo > SLAB || hi < -SLAB) continue;
+      if (lo > 0 || hi < 0) { const c = lo > 0 ? lo + 0.04 : hi - 0.04; for (let q = 0; q < F.length; q++) { F[q] -= c; Fb[q] = Math.abs(F[q]) - bw; } }
       const map = q => { const i = Math.min(nu - 1.001, Math.max(0, q[0])), j = Math.min(nv - 1.001, Math.max(0, q[1])), i0 = Math.floor(i), j0 = Math.floor(j), fi = i - i0, fj = j - j0;
         const a = Pg[i0][j0], b = Pg[i0 + 1][j0], c = Pg[i0][j0 + 1], d = Pg[i0 + 1][j0 + 1];
         const p3 = mix(mix(a, b, fi), mix(c, d, fi), fj); return to2(P, p3); };
       // velos semilunares: 1 a 2 mm; los velos de dos cúspides vecinas que coaptan se ven como una sola línea
       const wv = V.rh || V.key === 'opv' ? 0.055 : 0.10;
-      for (const ln of iso(F, nu, nv, false)) if (ln.line.length > 1) sh.push({ k: 'l', pts: ln.line.map(map), w: wv, m: 'valve', seg: 'vv', an: AN0 });
-      for (const ln of iso(Fb, nu, nv, true)) if (ln.line.length > 3) sh.push({ k: 'p', pts: ln.line.map(map), m: 'valve', seg: 'vv', an: AN0 });
+      for (const ln of iso(F, nu, nv, false)) if (ln.line.length > 1) sh.push({ k: 'l', pts: ln.line.map(map), w: wv, m: 'valve', seg: 'vv', an: AN0, vk: V.key, lf: gr.li });
+      for (const ln of iso(Fb, nu, nv, true)) if (ln.line.length > 3) sh.push({ k: 'p', pts: ln.line.map(map), m: 'valve', seg: 'vv', an: AN0, vk: V.key, lf: gr.li });
     }
     for (const c of g.valves.chords) {
       const d0 = dot(sub(c[0], P.o), P.n), d1 = dot(sub(c[1], P.o), P.n), tau = 0.12;
       let t0 = 0, t1 = 1;
       if (Math.abs(d1 - d0) < 1e-6) { if (Math.abs(d0) > tau) continue; }
       else { let ta = (-tau - d0) / (d1 - d0), tb = (tau - d0) / (d1 - d0); if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(0, ta); t1 = Math.min(1, tb); if (t1 <= t0) continue; }
-      sh.push({ k: 'l', pts: [to2(P, mix(c[0], c[1], t0)), to2(P, mix(c[0], c[1], t1))], w: 0.07, m: 'chord', seg: 'vv', an: AN0 });
+      sh.push({ k: 'l', pts: [to2(P, mix(c[0], c[1], t0)), to2(P, mix(c[0], c[1], t1))], w: 0.07, m: 'chord', seg: 'vv', an: AN0, vk: c[2] });
     }
     return sh;
   }
@@ -675,7 +749,7 @@ const HEART4D = (() => {
       { t: 'tube', reg: 'ivc', cl: [g.svc1, g.svc0, g.Cra], r: 0.85, key: 'hep', sc: 0.6 },
       { t: 'tube', reg: 'ivc', cl: [g.hv[1], g.hv[0]], r: 0.45, key: 'hep', sc: 1.1 },
       { t: 'tube', reg: 'dao', cl: [g.dao0, g.dao1], r: 1.0, key: 'av', sc: 0.55 },
-      { t: 'tube', reg: 'cs', cl: g.cs, r: 0.33, key: 'one', sc: 0.15 },
+      { t: 'tube', reg: 'cs', cl: g.cs, r: 0.4, key: 'one', sc: 0.15 },
       { t: 'jet', reg: 'ra', p0: g.ivc0, dir: nrm(sub(g.Cra, g.ivc0)), key: 'hep', sc: 0.6, w: 0.9, len: 2.5, rc: 0.5 }
     ];
     for (const v of g.pvs) f.push({ t: 'jet', reg: 'la', p0: mix(v[0], v[1], 0.35), dir: nrm(sub(v[0], v[1])), key: 'pv', sc: 1, w: 0.5, len: 3, rc: 0.6 });
@@ -745,6 +819,11 @@ const HEART4D = (() => {
       return to3(P, h[0] - ax[0] * 0.35 + pe[0] * s, h[1] - ax[1] * 0.35 + pe[1] * s);
     };
     for (const a of anillos) a.p = enPared(a);
+    // cursor de modo M del TAPSE: fijo en el espacio, por el borde lateral del anillo tricuspídeo de fin de diástole y un
+    // poco hacia dentro, para que cruce el anillo durante todo el ciclo aunque este se achique en sístole
+    for (const a of anillos) if (a.lat) { const k = 1.62 / g.Rt, zED = L0 - 0.85, cE = [-2.25 - 1.62 + (a.c[0] - g.Ct[0]) * k, g.Ct[1] + (a.c[1] - g.Ct[1]) * k, zED];
+      const h = to2(P, cE), C2 = to2(P, [-2.25 - 1.62, g.Ct[1], zED]), u = [C2[0] - h[0], C2[1] - h[1]], un = Math.hypot(u[0], u[1]) || 1;
+      a.pm = to3(P, h[0] + u[0] / un * 0.22, h[1] + u[1] / un * 0.22); }
     V.valves = [];
     for (const v of g.valves) { const d = dot(sub(v.C, P.o), P.n); if (Math.abs(d) < 1.2) V.valves.push({ p: to2(P, v.C), key: v.key }); }
     // posiciones sugeridas para el cursor: solo las que caen cerca del plano
@@ -757,13 +836,13 @@ const HEART4D = (() => {
     if (!P.hide.pv) { push('pw', 'Vena pulmonar', mix(g.pvs[0][0], g.pvs[0][1], 0.15), 0.6); push('pw', 'Vena pulmonar', mix(g.pvs[2][0], g.pvs[2][1], 0.15), 0.6); }
     push('pw', 'Vena cava inferior', mix(g.ivc0, g.ivc1, 0.25), 0.7); push('pw', 'Vena hepática', mix(g.hv[0], g.hv[1], 0.4), 0.5);
     push('cw', 'Válvula aórtica', add(g.Ca0, mul(g.ua, 0.6)), 0.8); push('cw', 'Válvula mitral', mvTip, 0.9); push('cw', 'Válvula tricúspide', g.Ct, 0.9); push('cw', 'Válvula pulmonar', add(g.Cpv, mul(g.paD, 0.6)), 0.9);
-    push('m', 'Valva mitral', add(Cm3, [-0.2, 0.15, -0.4]), 0.9); push('m', 'VI a nivel de cuerdas', [0, 0, 0.68 * L0], 1.2);
+    push('m', 'Valva mitral', add(Cm3, [-0.2, 0.15, -0.4]), 0.9); push('m', 'VI a nivel de cuerdas', [0, 0, 0.63 * L0], 1.2);
     push('m', 'Raíz aórtica', add(g.Ca0, mul(g.ua, 0.8)), 0.9);
     // el Doppler tisular solo se ofrece donde el haz queda razonablemente alineado con el movimiento del anillo
     for (const a of anillos) {
       const q = to2(P, a.p), dm = a.d || ax, al = Math.abs(q[0] * dm[0] + q[1] * dm[1]) / (Math.hypot(q[0], q[1]) || 1);
       if (al < 0.7) continue;
-      if (a.lat) push('m', a.n, a.p, 0.9); push('tdi', a.n, a.p, 1.0);
+      if (a.lat) push('m', a.n, a.pm, 0.9); push('tdi', a.n, a.p, 1.0);
     }
     pr.tdi.sort((x, y) => (y.n === 'Anillo septal') - (x.n === 'Anillo septal'));
     if (P.id === 'schv') pr.pw.sort((x, y) => (y.n === 'Vena hepática') - (x.n === 'Vena hepática'));
@@ -776,7 +855,7 @@ const HEART4D = (() => {
     const G = labelGrid(V), { L, nx, ny, Xm } = G, acc = {};
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = L[j * nx + i]; if (!SHORT[c]) continue; const a = acc[c] || (acc[c] = [0, 0, 0]); a[0] += i; a[1] += j; a[2]++; }
     const out = [];
-    for (const c in acc) { const a = acc[c]; if (a[2] * H * H < 0.8) continue; let i = Math.round(a[0] / a[2]), j = Math.round(a[1] / a[2]);
+    for (const c in acc) { const a = acc[c]; if (a[2] * H * H < 1.5) continue; let i = Math.round(a[0] / a[2]), j = Math.round(a[1] / a[2]);
       if (L[j * nx + i] != c) { let best = 1e9; for (let jj = 0; jj < ny; jj += 2) for (let ii = 0; ii < nx; ii += 2) if (L[jj * nx + ii] == c) { const d = (ii - i) ** 2 + (jj - j) ** 2; if (d < best) { best = d; i = ii; j = jj; } } }
       out.push({ t: SHORT[c], p: [-Xm + i * H, j * H] }); }
     return out;

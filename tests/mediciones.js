@@ -18,9 +18,7 @@ PHYS.P.resp = false; PHYS.P.hr = fc; ENGINE.init();
 const TOL = 0.10;   // tolerancia declarada: 10 % del valor de la tabla
 // Desviaciones conocidas (id → motivo): se muestran y no detienen la prueba; si una vuelve a quedar dentro de la
 // tolerancia, la prueba pide quitarla de aquí.
-const CONOCIDAS = {
-  ai: 'la aurícula del modelo es más plana de adelante hacia atrás que lo que declara la tabla; corregirlo pide rehacer su forma'
-};
+const CONOCIDAS = {};
 
 const C = PHYS.cyc(), T = C.T, P = PHYS.P, D = REFS.doppler();
 const argmax = a => { let im = 0; for (let i = 0; i < C.n; i++) if (a[i] > a[im]) im = i; return im * PHYS.DT; };

@@ -23,3 +23,5 @@ jobs:
           node tests/mediciones.js
           node tests/mediciones.js --fc=55
           node tests/mediciones.js --fc=95
+      - name: Prueba por vista
+        run: node tests/vistas.js
