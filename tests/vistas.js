@@ -93,7 +93,10 @@ for (const id of ['plax', 'a3c', 'a5c']) { let mnS = 9, mnT = 9, fil = [];
     mnT = Math.min(mnT, sv); if (sv < 1.9) falla(id + ', fase ' + f2(ph) + ': canal de salida de ' + f1(sv) + ' cm sin contar los velos (mínimo 1,9)');
     if (sis) { const cv = canal(id, ph, true); mnS = Math.min(mnS, cv); fil.push(f2(ph) + ': ' + f1(cv)); if (cv < 1.75) falla(id + ', fase ' + f2(ph) + ': en sístole los velos dejan un canal de ' + f2(cv) + ' cm (mínimo 1,75)'); } }
   let eMin = 9, eMax = 0; for (const ph of [0.52, 0.55, 0.58]) { const e = sepE(id, ph); if (e == null) continue; eMin = Math.min(eMin, e); eMax = Math.max(eMax, e); }
-  if (eMin < 9) { if (eMin < 0.3) falla(id + ': el velo anterior mitral abierto queda a ' + f2(eMin) + ' cm del septo (mínimo 0,3)'); if (eMin > 0.9) falla(id + ': el velo anterior mitral abierto queda a ' + f2(eMin) + ' cm del septo (máximo 0,9: más es separación aumentada del punto E)'); }
+  if (eMin < 9) { if (eMin < 0.3) falla(id + ': el velo anterior mitral abierto queda a ' + f2(eMin) + ' cm del septo (mínimo 0,3)'); // la separación del punto E se mide en eje largo; en 5 cámaras el plano pasa por el centro de la válvula aórtica y corta
+    // el velo anterior más cerca de la comisura, donde el borde queda algo más lejos del septo: ahí el máximo es 1,3 cm
+    const eMax = id === 'a5c' ? 1.3 : 0.9;
+    if (eMin > eMax) falla(id + ': el velo anterior mitral abierto queda a ' + f2(eMin) + ' cm del septo (máximo ' + f1(eMax) + ': más es separación aumentada del punto E)'); }
   console.log('  ' + id + ': canal mínimo ' + f1(mnT) + ' cm en el ciclo, ' + f1(mnS) + ' cm en sístole con los velos' + (eMin < 9 ? '; velo anterior abierto a ' + f1(eMin) + ' cm del septo' : '')); linea(fil.join(' | ')); }
 
 // ---------- 3. VD en paraesternal largo ----------
@@ -185,10 +188,13 @@ console.log('8. Vena cava inferior y venas hepáticas');
 
 // ---------- 9. cuatro cámaras con seno coronario ----------
 console.log('9. Cuatro cámaras con seno coronario');
-{ let vi = 1e9, sc = 1e9, ad = 1e9; for (const ph of FASES) { const G = mapa('a4ccs', ph * T); vi = Math.min(vi, area(G, 12)); sc = Math.min(sc, area(G, 21)); ad = Math.min(ad, area(G, 15)); }
+// El plano pasa por detrás de la mitral, junto al surco auriculoventricular: el seno coronario se ve a lo largo en las ocho
+// fases, la aurícula izquierda casi no entra y el VI se corta cerca de la pared inferior (por eso su mínimo es menor que en 4 cámaras)
+{ let vi = 1e9, sc = 1e9, ad = 1e9, ai = 0; for (const ph of FASES) { const G = mapa('a4ccs', ph * T); vi = Math.min(vi, area(G, 12)); sc = Math.min(sc, area(G, 21)); ad = Math.min(ad, area(G, 15)); ai = Math.max(ai, area(G, 14)); }
   console.log('  a4ccs: VI de al menos ' + f1(vi) + ' cm², seno coronario de al menos ' + f1(sc) + ' cm² y AD de al menos ' + f1(ad) + ' cm²');
-  if (vi < 8) falla('a4ccs: el VI baja a ' + f1(vi) + ' cm², se esperaba al menos 8');
-  if (sc < 0.4) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 0,4');
+  if (vi < 4) falla('a4ccs: el VI baja a ' + f1(vi) + ' cm², se esperaba al menos 4');
+  if (ai > 3.5) falla('a4ccs: la aurícula izquierda llega a ' + f1(ai) + ' cm², se esperaba un corte por detrás de ella (máximo 3,5)');
+  if (sc < 2) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 2');
   if (ad < 3.5) falla('a4ccs: la AD baja a ' + f1(ad) + ' cm², se esperaba al menos 3,5'); }
 
 // ---------- 10. estructuras esperadas en las ocho fases ----------
@@ -196,7 +202,7 @@ console.log('10. Estructuras esperadas en cada corte');
 { const NOM = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'aorta', 17: 'arteria pulmonar', 19: 'vena cava', 20: 'aorta descendente', 21: 'seno coronario' };
   const ESP = { plax: { 12: 12, 13: 5, 14: 7, 16: 8, 20: 3 }, rvin: { 13: 8, 15: 6 }, psaxav: { 13: 3.5, 14: 5, 15: 5, 16: 4, 17: 3.5 }, psaxpa: { 13: 2, 14: 5, 15: 3.5, 16: 4, 17: 6.5 },
     psaxmv: { 12: 6, 13: 9 }, psaxpm: { 12: 3, 13: 4.5 }, psaxap: { 12: 2, 13: 0.7 }, a4c: { 12: 9.5, 13: 4, 14: 8, 15: 6 }, a4crv: { 12: 8.5, 13: 4.5, 14: 6, 15: 7 },
-    a4ccs: { 12: 8, 13: 4.5, 15: 3.5, 21: 0.4 }, a5c: { 12: 8, 13: 4, 16: 8.5 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
+    a4ccs: { 12: 4, 13: 4.5, 15: 3.5, 21: 2 }, a5c: { 12: 8, 13: 4, 16: 8.5 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
     ivc: { 15: 4, 19: 12 }, schv: { 15: 4, 19: 12 } };
   let n = 0, malas = 0;
   for (const id in ESP) for (const ph of FASES) { const G = mapa(id, ph * T); for (const l in ESP[id]) { n++; const a = area(G, +l); if (a < ESP[id][l]) { malas++; falla(id + ', fase ' + f2(ph) + ': ' + NOM[l] + ' con ' + f1(a) + ' cm², se esperaba al menos ' + f1(ESP[id][l]).replace(',0', '')); } } }
