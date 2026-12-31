@@ -6,9 +6,9 @@ const ENGINE = (() => {
   const REG = { lv: 1, la: 2, ao: 3, rv: 4, ra: 5, pa: 6, ivc: 7, hv: 8, dao: 9, cs: 10, pt: 11 };
   const MAT = {
     deep: { a: 0.16, sx: 2.6, sy: 1.5, band: 2 }, chest: { a: 0.40, sx: 2.4, sy: 1.3, band: 1 }, fat: { a: 0.24, sx: 2.6, sy: 1.3 },
-    fasc: { a: 0.95, sx: 2.4, sy: 1.2 }, myo: { a: 0.36, sx: 2.3, sy: 1.4 }, awall: { a: 0.42, sx: 2.3, sy: 1.4 },
+    fasc: { a: 0.95, sx: 2.4, sy: 1.2 }, myo: { a: 0.36, sx: 2.3, sy: 1.4 }, awall: { a: 0.36, sx: 2.3, sy: 1.4 },
     peri: { a: 0.80, sx: 2.6, sy: 1.3 }, valve: { a: 1.0, sx: 1.4, sy: 1.2 }, chord: { a: 0.22, sx: 1.4, sy: 1.2 },
-    aowall: { a: 0.65, sx: 2.2, sy: 1.3 }, mod: { a: 0.40, sx: 2.0, sy: 1.4 }, liver: { a: 0.24, sx: 1.9, sy: 1.5, band: 2 },
+    aowall: { a: 0.52, sx: 2.2, sy: 1.3 }, mod: { a: 0.40, sx: 2.0, sy: 1.4 }, liver: { a: 0.24, sx: 1.9, sy: 1.5, band: 2 },
     dia: { a: 1.05, sx: 2.4, sy: 1.3 }, ias: { a: 0.30, sx: 2.3, sy: 1.4 }
   };
   for (const r in REG) MAT['b_' + r] = { a: 0.010, sx: 2.0, sy: 1.4, reg: REG[r] };
@@ -57,6 +57,11 @@ const ENGINE = (() => {
     seed = 777;
     const N = TN, phase = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) phase[i] = Math.floor(rnd() * 256);
+    // velos y cuerdas son reflectores casi lisos: su fase cambia despacio (grano de ~2 mm). Con fase al azar punto a punto,
+    // un velo paralelo al haz salía como una pila de rayas y uno perpendicular como un rosario de cuentas
+    const phaseV = new Uint8Array(N * N);
+    { const re = new Float32Array(N * N), im = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { re[i] = gauss(); im[i] = gauss(); }
+      const br = blurWrap(re, N, 6, 6), bi = blurWrap(im, N, 6, 6); for (let i = 0; i < N * N; i++) phaseV[i] = Math.floor((Math.atan2(bi[i], br[i]) / (2 * Math.PI) + 0.5) * 255.99); }
     const het = lowField(5), het2 = lowField(14);
     for (const name in MAT) {
       const M = MAT[name], f = speckleField(M.sx, M.sy), amp = new Float32Array(N * N), smooth = new Float32Array(N * N);
@@ -77,7 +82,7 @@ const ENGINE = (() => {
       const cx = c.getContext('2d'), id = cx.createImageData(N, N);
       for (let i = 0; i < N * N; i++) {
         id.data[4 * i] = Math.round(255 * Math.sqrt(Math.min(1, smooth[i] / 2.5)));
-        id.data[4 * i + 1] = M.reg || 0; id.data[4 * i + 2] = phase[i]; id.data[4 * i + 3] = 255;
+        id.data[4 * i + 1] = M.reg || 0; id.data[4 * i + 2] = name === 'valve' || name === 'chord' ? phaseV[i] : phase[i]; id.data[4 * i + 3] = 255;
       }
       cx.putImageData(id, 0, 0);
       pats[name] = ctx.createPattern(c, 'repeat');
@@ -119,12 +124,21 @@ const ENGINE = (() => {
       else if (s.m === 'valve' || s.m === 'chord') {
         // velos finos: casi todo su eco es especular, así que brillan cuando el haz los cruza de frente y se
         // apagan cuando quedan paralelos al haz (p. ej., velos abiertos en las vistas apicales)
-        c.strokeStyle = pt; c.lineWidth = s.w;
-        for (let i = 1; i < p.length; i++) {
+        // se dibuja como una cinta continua de ancho variable (más gruesa en la inserción, más fina en el borde libre);
+        // con trazos de extremos redondos los vértices se superponían y el velo parecía un rosario de cuentas
+        c.fillStyle = pt;
+        const n = p.length, nx = new Float32Array(n), ny = new Float32Array(n), hw = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1e-9;
+          nx[i] = -ty / tl; ny[i] = tx / tl; hw[i] = (s.wp ? s.wp[i] : s.w) / 2; }
+        const OV = 0.3 / PXCM;
+        for (let i = 1; i < n; i++) {
           const a = p[i - 1], b = p[i], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ml = Math.hypot(mx, my) || 1, ex = b[0] - a[0], ey = b[1] - a[1], el = Math.hypot(ex, ey) || 1e-9;
-          const sn = Math.abs(mx * ey - my * ex) / (ml * el);
+          const sn = Math.abs(mx * ey - my * ex) / (ml * el), ox = ex / el * OV, oy = ey / el * OV;
           c.globalAlpha = 0.50 + 0.50 * sn * sn; // el piso evita que los velos abiertos desaparezcan en las vistas apicales
-          c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+          c.beginPath();
+          c.moveTo(a[0] - ox + nx[i - 1] * hw[i - 1], a[1] - oy + ny[i - 1] * hw[i - 1]); c.lineTo(b[0] + ox + nx[i] * hw[i], b[1] + oy + ny[i] * hw[i]);
+          c.lineTo(b[0] + ox - nx[i] * hw[i], b[1] + oy - ny[i] * hw[i]); c.lineTo(a[0] - ox - nx[i - 1] * hw[i - 1], a[1] - oy - ny[i - 1] * hw[i - 1]);
+          c.closePath(); c.fill();
         }
         c.globalAlpha = 1;
       }
@@ -269,7 +283,9 @@ const ENGINE = (() => {
   // ---------- B-mode polar ----------
   // lóbulos laterales, alcance del ruido del campo cercano y reverberación: con valores mayores la sangre del VI se ve
     // gris en las vistas apicales y las paredes parecen más gruesas de lo que son
-    const SLOBE = 0.0012, CLEN = 1.6, REVERB = 0.002;
+    // algo de ruido en las cavidades, creciente con la profundidad. Se probó subirlo hasta el gris de un estudio real
+    // (CAMUS) junto con un entorno más brillante: en revisión a ciegas se perdía el contraste del miocardio y no sumaba
+    const SLOBE = 0.0012, CLEN = 1.6, REVERB = 0.002, NOISE = 0.006, NDEP = 0.9;
   const NB = 160, NS = 400, HALF = 42 * Math.PI / 180;
   const beamAng = b => -HALF + 2 * HALF * b / (NB - 1);
   let polar = new Float32Array(NB * NS), polarPrev = new Float32Array(NB * NS);
@@ -435,7 +451,7 @@ const ENGINE = (() => {
       for (let b = 0; b < NB; b++) {
         const i = b * NS + s, lo = Math.max(0, b - W), hi = Math.min(NB, b + W + 1);
         const lobe = (side[hi] - side[lo]) / (hi - lo);
-        const n = 0.0035 * (1 + 0.7 * s / NS) * Math.sqrt(-2 * Math.log(Math.random())); // el ruido electrónico pesa más en profundidad
+        const n = NOISE * (1 + NDEP * s / NS) * Math.sqrt(-2 * Math.log(Math.random())); // el ruido electrónico pesa más en profundidad
         const amp = Math.sqrt(EN[i] + SLOBE * lobe) + 0.05 * Math.exp(-ds * s) + P.clut * CLUT[i] * Math.exp(-ds * s / CLEN) * (0.6 + 0.4 * Math.sin(0.07 * b + 0.9));
         const v = compress((amp + n) * g[s], P);
         polar[i] = P.pers * polarPrev[i] + (1 - P.pers) * v;
