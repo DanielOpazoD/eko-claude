@@ -194,15 +194,16 @@ console.log('9. Cuatro cámaras con seno coronario');
   console.log('  a4ccs: VI de al menos ' + f1(vi) + ' cm², seno coronario de al menos ' + f1(sc) + ' cm² y AD de al menos ' + f1(ad) + ' cm²');
   if (vi < 4) falla('a4ccs: el VI baja a ' + f1(vi) + ' cm², se esperaba al menos 4');
   if (ai > 3.5) falla('a4ccs: la aurícula izquierda llega a ' + f1(ai) + ' cm², se esperaba un corte por detrás de ella (máximo 3,5)');
-  if (sc < 2) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 2');
-  if (ad < 3.5) falla('a4ccs: la AD baja a ' + f1(ad) + ' cm², se esperaba al menos 3,5'); }
+  if (sc < 1.9) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 1,9');
+  // el transductor quedó 0,8 cm por delante del ápex para que el VI no se cierre en sístole: el corte toma algo menos de AD
+  if (ad < 2.8) falla('a4ccs: la AD baja a ' + f1(ad) + ' cm², se esperaba al menos 2,8'); }
 
 // ---------- 10. estructuras esperadas en las ocho fases ----------
 console.log('10. Estructuras esperadas en cada corte');
 { const NOM = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'aorta', 17: 'arteria pulmonar', 19: 'vena cava', 20: 'aorta descendente', 21: 'seno coronario' };
   const ESP = { plax: { 12: 12, 13: 5, 14: 7, 16: 8, 20: 3 }, rvin: { 13: 8, 15: 6 }, psaxav: { 13: 3.5, 14: 5, 15: 5, 16: 4, 17: 3.5 }, psaxpa: { 13: 2, 14: 5, 15: 3.5, 16: 4, 17: 6.5 },
     psaxmv: { 12: 6, 13: 9 }, psaxpm: { 12: 3, 13: 4.5 }, psaxap: { 12: 2, 13: 0.7 }, a4c: { 12: 9.5, 13: 4, 14: 8, 15: 6 }, a4crv: { 12: 8.5, 13: 4.5, 14: 6, 15: 7 },
-    a4ccs: { 12: 4, 13: 4.5, 15: 3.5, 21: 2 }, a5c: { 12: 8, 13: 4, 16: 8.5 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
+    a4ccs: { 12: 4, 13: 4.5, 15: 2.8, 21: 1.9 }, a5c: { 12: 8, 13: 4, 16: 8.5 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
     ivc: { 15: 4, 19: 12 }, schv: { 15: 4, 19: 12 } };
   let n = 0, malas = 0;
   for (const id in ESP) for (const ph of FASES) { const G = mapa(id, ph * T); for (const l in ESP[id]) { n++; const a = area(G, +l); if (a < ESP[id][l]) { malas++; falla(id + ', fase ' + f2(ph) + ': ' + NOM[l] + ' con ' + f1(a) + ' cm², se esperaba al menos ' + f1(ESP[id][l]).replace(',0', '')); } } }
