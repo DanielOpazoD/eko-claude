@@ -11,7 +11,15 @@ const ENGINE = (() => {
     aowall: { a: 0.52, sx: 2.2, sy: 1.3 }, mod: { a: 0.40, sx: 2.0, sy: 1.4 }, liver: { a: 0.24, sx: 1.9, sy: 1.5, band: 2 },
     dia: { a: 1.05, sx: 2.4, sy: 1.3 }, ias: { a: 0.30, sx: 2.3, sy: 1.4 }
   };
+  // velos y cuerdas en tres niveles de brillo, del velo paralelo al haz al velo cruzado de frente. Se elige el nivel en vez
+  // de dibujar con transparencia, porque la transparencia mezclaba la fase del velo con la del fondo. Los niveles quedan
+  // cerca entre sí: el velo cruzado de frente ya brilla más por ser un reflector liso que suma en fase
+  const LEAFA = [0.55, 0.60, 0.65];
+  for (const m of ['valve', 'chord']) { MAT[m].leaf = 1; LEAFA.forEach((al, k) => { MAT[m + '_' + k] = { a: MAT[m].a * al * al, sx: MAT[m].sx, sy: MAT[m].sy, leaf: 1 }; }); }
+  MAT.valvep = { a: MAT.valve.a * 0.55 * 0.55, sx: MAT.valve.sx, sy: MAT.valve.sy }; // velo visto de cara (banda): moteado normal, sin reflejo liso
+  const leafMat = (m, al) => al < 0.65 ? m + '_0' : al < 0.85 ? m + '_1' : m + '_2';
   for (const r in REG) MAT['b_' + r] = { a: 0.010, sx: 2.0, sy: 1.4, reg: REG[r] };
+  const PHV = 64, LEAFW = 0.42;
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const THIN = { peri: 1, awall: 1, aowall: 1, ias: 1, fat: 1 };
 
@@ -57,11 +65,8 @@ const ENGINE = (() => {
     seed = 777;
     const N = TN, phase = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) phase[i] = Math.floor(rnd() * 256);
-    // velos y cuerdas son reflectores casi lisos: su fase cambia despacio (grano de ~2 mm). Con fase al azar punto a punto,
-    // un velo paralelo al haz salía como una pila de rayas y uno perpendicular como un rosario de cuentas
-    const phaseV = new Uint8Array(N * N);
-    { const re = new Float32Array(N * N), im = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { re[i] = gauss(); im[i] = gauss(); }
-      const br = blurWrap(re, N, 6, 6), bi = blurWrap(im, N, 6, 6); for (let i = 0; i < N * N; i++) phaseV[i] = Math.floor((Math.atan2(bi[i], br[i]) / (2 * Math.PI) + 0.5) * 255.99); }
+    // velos y cuerdas son reflectores lisos: fase constante (PHV), que el formador de imagen reconoce y no gira haz por haz.
+    // Con fase al azar, o girada distinta en cada haz, un velo paralelo al haz salía como una pila de rayas
     const het = lowField(5), het2 = lowField(14);
     for (const name in MAT) {
       const M = MAT[name], f = speckleField(M.sx, M.sy), amp = new Float32Array(N * N), smooth = new Float32Array(N * N);
@@ -75,14 +80,14 @@ const ENGINE = (() => {
         smooth[i] = a * bnd * Math.max(0.2, 1 + hk * het[i] + 0.12 * het2[i]);
         if (M.band === 1) a *= Math.max(0.25, 1 + 1.1 * band[y]);
         if (M.band === 2) a *= 1 + 0.25 * band[y];
-        amp[i] = a * f[i];
+        amp[i] = M.leaf ? a * (0.85 + 0.15 * f[i]) : a * f[i];
       }
       tiles[name] = amp;
       const c = document.createElement('canvas'); c.width = N; c.height = N;
       const cx = c.getContext('2d'), id = cx.createImageData(N, N);
       for (let i = 0; i < N * N; i++) {
         id.data[4 * i] = Math.round(255 * Math.sqrt(Math.min(1, smooth[i] / 2.5)));
-        id.data[4 * i + 1] = M.reg || 0; id.data[4 * i + 2] = name === 'valve' || name === 'chord' ? phaseV[i] : phase[i]; id.data[4 * i + 3] = 255;
+        id.data[4 * i + 1] = M.reg || 0; id.data[4 * i + 2] = M.leaf ? PHV : phase[i]; id.data[4 * i + 3] = 255;
       }
       cx.putImageData(id, 0, 0);
       pats[name] = ctx.createPattern(c, 'repeat');
@@ -120,27 +125,26 @@ const ENGINE = (() => {
         c.beginPath();
         for (const r of s.rings) { c.moveTo(r[0][0], r[0][1]); for (let i = 1; i < r.length; i++) c.lineTo(r[i][0], r[i][1]); c.closePath(); }
         c.fillStyle = pt; c.fill('evenodd'); c.strokeStyle = pt; c.lineWidth = 0.05; c.stroke();
-      } else if (s.k === 'p') { c.closePath(); c.fillStyle = pt; if (s.m === 'valve') c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1; }
+      } else if (s.k === 'p') { c.closePath(); c.fillStyle = s.m === 'valve' ? patFor('valvep', s.an) : pt; c.fill(); }
       else if (s.m === 'valve' || s.m === 'chord') {
         // velos finos: casi todo su eco es especular, así que brillan cuando el haz los cruza de frente y se
         // apagan cuando quedan paralelos al haz (p. ej., velos abiertos en las vistas apicales)
         // se dibuja como una cinta continua de ancho variable (más gruesa en la inserción, más fina en el borde libre);
         // con trazos de extremos redondos los vértices se superponían y el velo parecía un rosario de cuentas
-        c.fillStyle = pt;
         const n = p.length, nx = new Float32Array(n), ny = new Float32Array(n), hw = new Float32Array(n);
         for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1e-9;
           nx[i] = -ty / tl; ny[i] = tx / tl; hw[i] = (s.wp ? s.wp[i] : s.w) / 2; }
-        const OV = 0.3 / PXCM;
+        // un solo relleno por velo: con un trozo por segmento, las juntas se sumaban y un velo paralelo al haz salía rayado
+        let sa = 0, sl = 0;
         for (let i = 1; i < n; i++) {
           const a = p[i - 1], b = p[i], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ml = Math.hypot(mx, my) || 1, ex = b[0] - a[0], ey = b[1] - a[1], el = Math.hypot(ex, ey) || 1e-9;
-          const sn = Math.abs(mx * ey - my * ex) / (ml * el), ox = ex / el * OV, oy = ey / el * OV;
-          c.globalAlpha = 0.50 + 0.50 * sn * sn; // el piso evita que los velos abiertos desaparezcan en las vistas apicales
-          c.beginPath();
-          c.moveTo(a[0] - ox + nx[i - 1] * hw[i - 1], a[1] - oy + ny[i - 1] * hw[i - 1]); c.lineTo(b[0] + ox + nx[i] * hw[i], b[1] + oy + ny[i] * hw[i]);
-          c.lineTo(b[0] + ox - nx[i] * hw[i], b[1] + oy - ny[i] * hw[i]); c.lineTo(a[0] - ox - nx[i - 1] * hw[i - 1], a[1] - oy - ny[i - 1] * hw[i - 1]);
-          c.closePath(); c.fill();
+          const sn = Math.abs(mx * ey - my * ex) / (ml * el); sa += (0.50 + 0.50 * sn * sn) * el; sl += el;
         }
-        c.globalAlpha = 1;
+        c.fillStyle = patFor(leafMat(s.m, sl > 0 ? sa / sl : 1), s.an); // el piso de 0,5 evita que los velos abiertos desaparezcan en las vistas apicales
+        c.beginPath(); c.moveTo(p[0][0] + nx[0] * hw[0], p[0][1] + ny[0] * hw[0]);
+        for (let i = 1; i < n; i++) c.lineTo(p[i][0] + nx[i] * hw[i], p[i][1] + ny[i] * hw[i]);
+        for (let i = n - 1; i >= 0; i--) c.lineTo(p[i][0] - nx[i] * hw[i], p[i][1] - ny[i] * hw[i]);
+        c.closePath(); c.fill();
       }
       else { c.strokeStyle = pt; c.lineWidth = s.w; c.stroke(); }
     }
@@ -346,22 +350,31 @@ const ENGINE = (() => {
     // 1) muestreo del tejido
     for (let b = 0; b < NB; b++) {
       const th = beamAng(b), dx = Math.sin(th), dy = Math.cos(th), bp = beamPh[b];
-      const cb = Math.cos(bp), sb = Math.sin(bp);
+      const cb = Math.cos(bp), sb = Math.sin(bp), hl = dth / 3;
       for (let s = 0; s < NS; s++) {
         const r = ds * s, x = r * dx, y = r * dy, i = b * NS + s;
         const px = ((x + X0) * PXCM) | 0, py = (y * PXCM) | 0;
-        let re = 0, im = 0, rf = 0;
+        let re = 0, im = 0, rf = 0, reC = 0;
         if (px >= 0 && px < WW && py >= 0 && py < WH) {
           const o = (py * WW + px) << 2;
           let R = wd[o] / 255, A = R * R * 2.5, ph = wd[o + 2];
-          re = a1 * A * COS[ph]; im = a1 * A * SIN[ph]; rf = a1 * a1 * A;
+          if (ph === PHV) { reC = a1 * A * LEAFW; } else { re = a1 * A * COS[ph]; im = a1 * A * SIN[ph]; } rf = a1 * a1 * A;
           const q = o >> 2;
           let tg = wd.tag ? a1 * a1 * wd.tag[q] / 255 : 0, bg = wd.bg ? a1 * a1 * wd.bg[q] / 255 : 0, tn = wd.thin ? a1 * a1 * wd.thin[q] / 255 : 0;
-          if (mix) { R = wd2[o] / 255; A = R * R * 2.5; ph = wd2[o + 2]; re += a2 * A * COS[ph]; im += a2 * A * SIN[ph]; rf += a2 * a2 * A;
+          if (mix) { R = wd2[o] / 255; A = R * R * 2.5; ph = wd2[o + 2]; if (ph === PHV) { reC += a2 * A * LEAFW; } else { re += a2 * A * COS[ph]; im += a2 * A * SIN[ph]; } rf += a2 * a2 * A;
             if (wd2.tag) tg += a2 * a2 * wd2.tag[q] / 255; if (wd2.bg) bg += a2 * a2 * wd2.bg[q] / 255; if (wd2.thin) tn += a2 * a2 * wd2.thin[q] / 255; }
           TG[i] = tg; BG[i] = bg; TH[i] = tn;
         } else { re = 0.075; rf = 0.075; TG[i] = 0; BG[i] = 1; TH[i] = 0; }
-        cI[i] = re * cb - im * sb; cQ[i] = re * sb + im * cb; RF[i] = rf;
+        // un velo más fino que la separación entre haces caía entre dos haces a intervalos regulares y salía rayado:
+        // cada haz suma también, con peso decreciente, el velo que pasa a un tercio y a dos tercios de separación a cada lado
+        if (s > 0) for (let k = -2; k <= 2; k++) { if (!k) continue; const wk = 1 - Math.abs(k) / 3;
+          const qx = ((x + k * hl * r * dy + X0) * PXCM) | 0, qy = ((y - k * hl * r * dx) * PXCM) | 0;
+          if (qx < 0 || qx >= WW || qy < 0 || qy >= WH) continue;
+          const o2 = (qy * WW + qx) << 2;
+          if (wd[o2 + 2] === PHV) { const R2 = wd[o2] / 255; reC += wk * a1 * R2 * R2 * 2.5 * LEAFW; }
+          if (mix && wd2[o2 + 2] === PHV) { const R2 = wd2[o2] / 255; reC += wk * a2 * R2 * R2 * 2.5 * LEAFW; }
+        }
+        cI[i] = re * cb - im * sb + reC; cQ[i] = re * sb + im * cb; RF[i] = rf;
       }
     }
     // 1b) anisotropía del miocardio: las fibras devuelven más eco cuando el haz las cruza de frente (pared
