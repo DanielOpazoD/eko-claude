@@ -81,9 +81,9 @@ const REFS = (() => {
       () => { fases(); m.vtd = HEART4D.simpson(HEART4D.disks(ed, 'a4c'), HEART4D.disks(ed, 'a2c')); },
       () => { fases(); m.vts = HEART4D.simpson(HEART4D.disks(es, 'a4c'), HEART4D.disks(es, 'a2c')); m.fe = 100 * (m.vtd - m.vts) / m.vtd; },
       () => { fases(); const g = HEART4D.geom(aiM), B = [g.Cm[0], g.Cm[1], (g.ZbS + g.ZbL) / 2];
-        m.ai = HEART4D.volume(aiM, [14], [-2.8, 3.6, -3, 4.6, 5.4, 13.2]); m.aiD = volDiscos(discos(aiM, 'a4c', 14, B), discos(aiM, 'a2c', 14, B)); },
+        m.ai = HEART4D.volume(aiM, [14], [-4.8, 2.6, -3.2, 4.2, 5.4, 14.2]); m.aiD = volDiscos(discos(aiM, 'a4c', 14, B), discos(aiM, 'a2c', 14, B)); },
       () => { fases(); const g = HEART4D.geom(adM), d = discos(adM, 'a4c', 15, g.Ct);
-        m.ad = HEART4D.volume(adM, [15], [-6.8, 0, -4.4, 2.4, 4, 12]); m.adD = volDiscos(d); m.adArea = d.area; },
+        m.ad = HEART4D.volume(adM, [15], [-8.8, -0.8, -5.4, 4, 4.4, 13.2]); m.adD = volDiscos(d); m.adArea = d.area; },
       () => { fases(); const rd = vd(edR, 'a4crv'), rs = vd(esR, 'a4crv'); m.vdBasal = rd.basal; m.vdMedio = rd.medio; m.vdLargo = rd.largo; m.caf = 100 * (rd.area - rs.area) / rd.area; M3 = m; }
     ].map(sinResp);
   }

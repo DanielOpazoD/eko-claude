@@ -1,5 +1,34 @@
 # Cambios
 
+## v13 (31 de diciembre de 2026, en la rama `v13`)
+
+Anatomía real:
+
+- La forma del corazón 3D sale del corazón promedio de una cohorte de 20 corazones sanos reconstruidos por tomografía (Rodero et al., Zenodo, doi:10.5281/zenodo.4593739, licencia CC BY 4.0), en fin de diástole. Antes se dibujaba con fórmulas.
+- `anat.js` trae esa forma remuestreada en una grilla de 1,25 mm. `model4d.js` la deforma en el tiempo: descenso de la base, engrosamiento y acortamiento radial del VI, estrechamiento del VD y cambio de tamaño de las aurículas.
+- Se conservan del modelo anterior los velos, las cuerdas, los flujos Doppler, el hígado, la cava y las venas hepáticas. La tomografía no trae velos ni movimiento.
+
+Ajustes a la forma de la tomografía, para que las mediciones queden en los rangos de las guías de ecocardiografía:
+
+- Tabique: grosor de la tabla (0,9 cm).
+- VD: 16 % más angosto. Sin el ajuste, el diámetro basal medía 4,8 cm.
+- Aurículas: 14 % más bajas; la izquierda 12 % más angosta de lado a lado y la derecha 15 % más angosta. Sin el ajuste, el volumen de AI indexado era de 44 ml/m² y el área de AD de 23,9 cm².
+- Con los ajustes, las 25 filas con rango quedan dentro entre 48 y 110 latidos por minuto. Con rangos de mujer quedarían fuera los volúmenes del VI.
+
+Planos y cursores:
+
+- El apical de 4 cámaras se inclina hacia la vena pulmonar inferior izquierda real.
+- El cursor de Doppler continuo de la tricúspide queda fijo en el espacio, en la posición del anillo a media sístole.
+- El cursor de Doppler pulsado de vena pulmonar se pone sobre la vena que quede en el plano.
+
+Pruebas:
+
+- Límites de `tests/vistas.js` y `tests/rangos.js` adaptados a la anatomía real, cada uno con su comentario: escalón VD-AD junto al anillo, tracto de salida (1,5 cm en la tomografía), seno coronario, tronco pulmonar corto y volumen de AD por discos frente al volumen 3D.
+- `tests/areas.json` regenerado.
+- Las 19 mediciones sobre la imagen quedan a menos de 10 % de la tabla a 55, 68 y 95 latidos por minuto.
+
+Lo que no cambia y sigue siendo modelado: velos, papilares en movimiento y contracción. La cavidad del VI queda irregular en sístole en los cortes apicales y el tronco pulmonar se ve corto en el eje corto de grandes vasos.
+
 ## v12 (30 de diciembre de 2026, en la rama `v12`)
 
 Cortes nuevos del corazón 3D, sin anatomía nueva:

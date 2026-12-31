@@ -6,7 +6,8 @@ Abrir `index.html` en un navegador. No necesita servidor ni instalación.
 
 ## Archivos
 
-- `model4d.js`: corazón 3D (cámaras, válvulas, grandes vasos) y cortes por vista.
+- `anat.js`: anatomía real en fin de diástole (corazón promedio de tomografía, grilla de 1,25 mm).
+- `model4d.js`: corazón 3D que late (movimiento, válvulas y flujos sobre la anatomía de `anat.js`) y cortes por vista.
 - `ref.js`: paciente simulado y rangos de referencia de las guías; alimenta la tabla de la página y la prueba.
 - `engine.js`: formación de la imagen (speckle, haz, atenuación).
 - `phys.js`: ciclo cardíaco y respiración.
@@ -17,6 +18,7 @@ Abrir `index.html` en un navegador. No necesita servidor ni instalación.
 - `camus/`: muestra del paciente 1 de CAMUS.
 - `tests/rangos.js`: prueba de rangos y de cortes. `tests/areas.json`: áreas de referencia por corte.
 - `tests/mediciones.js`: prueba de mediciones sobre la imagen.
+- `tests/vistas.js`: prueba por vista a lo largo del ciclo. `tests/estable.js`: estabilidad del motor de imagen.
 - `CHANGELOG.md`: cambios por versión.
 
 ## Paciente simulado y referencias
@@ -38,5 +40,6 @@ La segunda mide sobre la imagen como en la consola (Doppler pulsado, continuo y 
 
 - HeartCycle (PhysioNet, doi:10.13026/z865-eb23), licencia ODC-By.
 - CAMUS (Leclerc et al., IEEE TMI 2019), licencia CC BY-NC-SA 4.0: uso no comercial, con atribución y misma licencia.
+- Forma del corazón 3D (`anat.js`): malla promedio de Rodero C, Strocchi M, Marciniak M, Longobardi S, Whitaker J, O'Neill MD, Gillette K, Augustin C, Plank G, Vigmond EJ, Lamata P, Niederer SA. Virtual cohort of extreme and average four-chamber heart meshes from statistical shape model. Zenodo, 2021, doi:10.5281/zenodo.4593739, licencia CC BY 4.0. Artículo: PLOS Comput Biol 2021;17(4):e1008851, doi:10.1371/journal.pcbi.1008851. Modificada: remuestreada en una grilla de 1,25 mm y ajustada a los rangos de las guías de ecocardiografía (grosor del tabique, ancho del VD, alto y ancho de las aurículas).
 
 Uso docente. No es un dispositivo médico.

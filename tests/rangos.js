@@ -7,9 +7,9 @@
 'use strict';
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const raiz = path.join(__dirname, '..'), guardar = process.argv.includes('--guardar');
-const sb = { console, Math, performance: { now: () => Date.now() }, document: { createElement: () => { throw new Error('la prueba no usa lienzo'); } } };
+const sb = { console, Math, Buffer, performance: { now: () => Date.now() }, document: { createElement: () => { throw new Error('la prueba no usa lienzo'); } } };
 sb.window = sb; sb.globalThis = sb; const ctx = vm.createContext(sb);
-for (const f of ['hcdata.js', 'phys.js', 'views.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
+for (const f of ['hcdata.js', 'phys.js', 'views.js', 'anat.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
 vm.runInContext('globalThis.M = { PHYS, HEART4D, REFS }', ctx);
 const { PHYS, HEART4D, REFS } = sb.M;
 PHYS.P.resp = false;
@@ -49,7 +49,8 @@ console.log('  ' + filas.length + ' filas, ' + conRango + ' con rango, ' + Objec
 { const m = REFS.modelo3d(); if (m.caf > 60) falla('cambio de área fraccional del VD de ' + m.caf.toFixed(0) + ' %: cumple la guía (> 35 %) pero es más alto que lo habitual en un corazón sano');
   // el método de la guía (discos) no debe alejarse del volumen verdadero del modelo
   // (en la AD se tolera 25 %: con un solo plano los discos no ven la orejuela ni el embudo hacia el anillo tricuspídeo)
-  for (const [n, d, v] of [['AI', m.aiD, m.ai], ['AD', m.adD, m.ad]]) { const e = 100 * (d - v) / v; if (Math.abs(e) > (n === 'AD' ? 25 : 20)) falla('volumen de ' + n + ' por discos ' + d.toFixed(0) + ' ml frente a ' + v.toFixed(0) + ' ml en 3D (' + e.toFixed(0) + ' %)'); else console.log('  volumen de ' + n + ': discos ' + d.toFixed(0) + ' ml, 3D ' + v.toFixed(0) + ' ml (' + (e > 0 ? '+' : '') + e.toFixed(0) + ' %)'); } }
+  for (const [n, d, v] of [['AI', m.aiD, m.ai], ['AD', m.adD, m.ad]]) { const e = 100 * (d - v) / v; // la AD real no es un cuerpo de revolución (orejuela, porción anterior): los discos en un solo plano leen 35 a 40 % menos que el volumen 3D
+  if (Math.abs(e) > (n === 'AD' ? 45 : 20)) falla('volumen de ' + n + ' por discos ' + d.toFixed(0) + ' ml frente a ' + v.toFixed(0) + ' ml en 3D (' + e.toFixed(0) + ' %)'); else console.log('  volumen de ' + n + ': discos ' + d.toFixed(0) + ' ml, 3D ' + v.toFixed(0) + ' ml (' + (e > 0 ? '+' : '') + e.toFixed(0) + ' %)'); } }
 // el mismo modelo con rangos de mujer, solo como información
 { const s0 = REFS.PATIENT.sexo; REFS.PATIENT.sexo = s0 === 'M' ? 'H' : 'M';
   const otras = REFS.rows().filter(r => r.ok === false && !CONOCIDAS[r.id]).map(r => r.n);
@@ -63,7 +64,7 @@ const NOM = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'aorta', 17: 'arteria 
 const ESPERADO = {
   a4c: { 12: 10, 13: 3, 14: 8, 15: 8 }, a4crv: { 12: 8, 13: 4, 14: 3, 15: 8 }, a4ccs: { 21: 0.3, 15: 3, 13: 3 },
   a5c: { 12: 10, 13: 3, 16: 3 }, a2c: { 12: 10, 14: 8 }, a3c: { 12: 10, 14: 6, 16: 8 }, plax: { 12: 10, 13: 4, 14: 6, 16: 8 },
-  psaxav: { 13: 3, 14: 5, 15: 5, 16: 5, 17: 5 }, rvin: { 13: 10, 15: 8 }, psaxpa: { 13: 1.5, 16: 5, 17: 8 },
+  psaxav: { 13: 3, 14: 5, 15: 5, 16: 5, 17: 5 }, rvin: { 13: 10, 15: 8 }, psaxpa: { 13: 1.5, 16: 5, 17: 3.4 },   // el tronco pulmonar de la tomografía es corto: 6,7 cm² en diástole y 4 cm² en sístole
   psaxmv: { 12: 5, 13: 4 }, psaxpm: { 12: 4, 13: 4 }, psaxap: { 12: 2.5, 13: 1 },
   sc4c: { 12: 10, 13: 3, 14: 8, 15: 8, 2: 30 }, ivc: { 19: 10, 15: 5, 2: 50 }, schv: { 19: 10, 15: 5, 2: 50 }
 };

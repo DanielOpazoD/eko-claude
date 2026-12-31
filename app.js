@@ -480,7 +480,7 @@
     $('volout').textContent = 'Calculando…';
     setTimeout(() => {
       const C = PHYS.cyc(), ed = PHYS.state(tPhaseX(true)), es = PHYS.state(tPhaseX(false));
-      const box = [-5, 5, -5, 4.5, -1, 13.5], v = (S, c) => HEART4D.volume(S, [c], box);
+      const box = [-8.8, 5, -6, 5, -1.5, 14.2], v = (S, c) => HEART4D.volume(S, [c], box);
       const lvd = v(ed, 12), lvs = v(es, 12), rvd = v(ed, 13), rvs = v(es, 13), lad = v(ed, 14), las = v(es, 14);
       const sd = HEART4D.simpson(HEART4D.disks(ed, 'a4c'), HEART4D.disks(ed, 'a2c')), ss = HEART4D.simpson(HEART4D.disks(es, 'a4c'), HEART4D.disks(es, 'a2c'));
       $('volout').innerHTML = `<table><thead><tr><th></th><th>Diástole mL</th><th>Sístole mL</th><th>FE %</th></tr></thead><tbody>

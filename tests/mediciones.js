@@ -7,9 +7,9 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const raiz = path.join(__dirname, '..');
 // lienzo mínimo: el motor solo lo usa para sus texturas; las consultas de la prueba son analíticas
 const lienzo = () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() {}, createPattern: () => ({}), imageSmoothingEnabled: false }) });
-const sb = { console, Math, performance: { now: () => Date.now() }, document: { createElement: lienzo } };
+const sb = { console, Math, Buffer, performance: { now: () => Date.now() }, document: { createElement: lienzo } };
 sb.window = sb; sb.globalThis = sb; const ctx = vm.createContext(sb);
-for (const f of ['hcdata.js', 'phys.js', 'views.js', 'engine.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
+for (const f of ['hcdata.js', 'phys.js', 'views.js', 'engine.js', 'anat.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
 vm.runInContext('globalThis.M = { PHYS, HEART4D, REFS, ENGINE }', ctx);
 const { PHYS, HEART4D, REFS, ENGINE } = sb.M;
 const fc = +(process.argv.find(a => /^--fc=/.test(a)) || '--fc=68').slice(5);   // `--fc=80` repite la prueba a otra frecuencia

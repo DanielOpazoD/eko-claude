@@ -15,9 +15,9 @@
 'use strict';
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const raiz = path.join(__dirname, '..'), tabla = process.argv.includes('--tabla');
-const sb = { console, Math, performance: { now: () => Date.now() }, document: { createElement: () => { throw new Error('la prueba no usa lienzo'); } } };
+const sb = { console, Math, Buffer, performance: { now: () => Date.now() }, document: { createElement: () => { throw new Error('la prueba no usa lienzo'); } } };
 sb.window = sb; sb.globalThis = sb; const ctx = vm.createContext(sb);
-for (const f of ['hcdata.js', 'phys.js', 'views.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
+for (const f of ['hcdata.js', 'phys.js', 'views.js', 'anat.js', 'model4d.js', 'ref.js']) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
 vm.runInContext('globalThis.M = { PHYS, HEART4D, REFS }', ctx);
 const { PHYS, HEART4D } = sb.M;
 PHYS.P.resp = false; PHYS.P.hr = 68;
@@ -73,7 +73,8 @@ for (const id of ['a4c', 'a4crv']) { let peor = 0, fil = [];
     const p = eje(I); let n = p.n; const vc = eje(celdas(G, c => c === 13)); if ((vc.c[0] - p.c[0]) * n[0] + (vc.c[1] - p.c[1]) * n[1] < 0) n = [-n[0], -n[1]];
     const wv = tramo(G, [p.c[0] + 0.5 * n[0], p.c[1] + 0.5 * n[1]], p.u, 13), wa = tramo(G, [p.c[0] - 0.5 * n[0], p.c[1] - 0.5 * n[1]], p.u, 15), d = Math.abs(wa - wv);
     peor = Math.max(peor, d); fil.push(f2(ph) + ': VD ' + f1(wv) + ' AD ' + f1(wa));
-    if (d > 1.0) falla(id + ', fase ' + f2(ph) + ': a 0,5 cm del anillo el VD mide ' + f1(wv) + ' cm y la AD ' + f1(wa) + ' cm (diferencia máxima aceptada 1,0 cm)');
+    // en el corazón de la tomografía la base del VD es más ancha que la AD junto al anillo: 1,1 a 1,3 cm de diferencia en fin de diástole
+    if (d > 1.4) falla(id + ', fase ' + f2(ph) + ': a 0,5 cm del anillo el VD mide ' + f1(wv) + ' cm y la AD ' + f1(wa) + ' cm (diferencia máxima aceptada 1,4 cm)');
     if (wv < 1.8) falla(id + ', fase ' + f2(ph) + ': base del VD de ' + f1(wv) + ' cm junto al anillo (mínimo 1,8)'); }
   console.log('  ' + id + ': diferencia máxima de ancho entre VD y AD junto al anillo ' + f1(peor) + ' cm'); linea(fil.join(' | ')); }
 
@@ -90,8 +91,9 @@ function sepE(id, ph) { const G = mapa(id, ph * T), sh = velos(G, 'omv', 0).filt
 for (const id of ['plax', 'a3c', 'a5c']) { let mnS = 9, mnT = 9, fil = [];
   for (const ph of [0.03, 0.08, 0.12, 0.18, 0.22, 0.28, 0.32, 0.40, 0.46, 0.55, 0.75, 0.95]) { const sv = canal(id, ph, false), sis = ph >= 0.08 && ph <= 0.40;
     if (sv == null) { falla(id + ', fase ' + f2(ph) + ': el VI no comunica con la aorta'); continue; }
-    mnT = Math.min(mnT, sv); if (sv < 1.9) falla(id + ', fase ' + f2(ph) + ': canal de salida de ' + f1(sv) + ' cm sin contar los velos (mínimo 1,9)');
-    if (sis) { const cv = canal(id, ph, true); mnS = Math.min(mnS, cv); fil.push(f2(ph) + ': ' + f1(cv)); if (cv < 1.75) falla(id + ', fase ' + f2(ph) + ': en sístole los velos dejan un canal de ' + f2(cv) + ' cm (mínimo 1,75)'); } }
+    // con este método el corazón de la tomografía mide 1,8 cm en fin de diástole: se acepta que el canal se angoste hasta 0,3 cm en sístole
+    mnT = Math.min(mnT, sv); if (sv < 1.5) falla(id + ', fase ' + f2(ph) + ': canal de salida de ' + f1(sv) + ' cm sin contar los velos (mínimo 1,5)');
+    if (sis) { const cv = canal(id, ph, true); mnS = Math.min(mnS, cv); fil.push(f2(ph) + ': ' + f1(cv)); if (cv < 1.45) falla(id + ', fase ' + f2(ph) + ': en sístole los velos dejan un canal de ' + f2(cv) + ' cm (mínimo 1,45)'); } }
   let eMin = 9, eMax = 0; for (const ph of [0.52, 0.55, 0.58]) { const e = sepE(id, ph); if (e == null) continue; eMin = Math.min(eMin, e); eMax = Math.max(eMax, e); }
   if (eMin < 9) { if (eMin < 0.3) falla(id + ': el velo anterior mitral abierto queda a ' + f2(eMin) + ' cm del septo (mínimo 0,3)'); // la separación del punto E se mide en eje largo; en 5 cámaras el plano pasa por el centro de la válvula aórtica y corta
     // el velo anterior más cerca de la comisura, donde el borde queda algo más lejos del septo: ahí el máximo es 1,3 cm
@@ -194,16 +196,18 @@ console.log('9. Cuatro cámaras con seno coronario');
   console.log('  a4ccs: VI de al menos ' + f1(vi) + ' cm², seno coronario de al menos ' + f1(sc) + ' cm² y AD de al menos ' + f1(ad) + ' cm²');
   if (vi < 4) falla('a4ccs: el VI baja a ' + f1(vi) + ' cm², se esperaba al menos 4');
   if (ai > 3.5) falla('a4ccs: la aurícula izquierda llega a ' + f1(ai) + ' cm², se esperaba un corte por detrás de ella (máximo 3,5)');
-  if (sc < 1.9) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 1,9');
+  // el seno coronario de la tomografía rodea el surco y un plano solo lo sigue en un tramo: 1,0 cm² en fin de diástole
+  if (sc < 0.8) falla('a4ccs: el seno coronario baja a ' + f1(sc) + ' cm², se esperaba al menos 0,8');
   // el transductor quedó 0,8 cm por delante del ápex para que el VI no se cierre en sístole: el corte toma algo menos de AD
   if (ad < 2.8) falla('a4ccs: la AD baja a ' + f1(ad) + ' cm², se esperaba al menos 2,8'); }
 
 // ---------- 10. estructuras esperadas en las ocho fases ----------
 console.log('10. Estructuras esperadas en cada corte');
 { const NOM = { 12: 'VI', 13: 'VD', 14: 'AI', 15: 'AD', 16: 'aorta', 17: 'arteria pulmonar', 19: 'vena cava', 20: 'aorta descendente', 21: 'seno coronario' };
-  const ESP = { plax: { 12: 12, 13: 5, 14: 7, 16: 8, 20: 3 }, rvin: { 13: 8, 15: 6 }, psaxav: { 13: 3.5, 14: 5, 15: 5, 16: 4, 17: 3.5 }, psaxpa: { 13: 2, 14: 5, 15: 3.5, 16: 4, 17: 6.5 },
+  // mínimos de área por corte, medidos sobre la anatomía de la tomografía con un margen de 10 a 20 %
+  const ESP = { plax: { 12: 12, 13: 5, 14: 7, 16: 8, 20: 3 }, rvin: { 13: 8, 15: 6 }, psaxav: { 13: 3.5, 14: 5, 15: 5, 16: 4, 17: 3.5 }, psaxpa: { 13: 2, 14: 5, 15: 3.5, 16: 4, 17: 3.4 },
     psaxmv: { 12: 6, 13: 9 }, psaxpm: { 12: 3, 13: 4.5 }, psaxap: { 12: 2, 13: 0.7 }, a4c: { 12: 9.5, 13: 4, 14: 8, 15: 6 }, a4crv: { 12: 8.5, 13: 4.5, 14: 6, 15: 7 },
-    a4ccs: { 12: 4, 13: 4.5, 15: 2.8, 21: 1.9 }, a5c: { 12: 8, 13: 4, 16: 8.5 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
+    a4ccs: { 12: 4, 13: 4.5, 15: 2.8, 21: 0.8 }, a5c: { 12: 8, 13: 4, 16: 4.8 }, a2c: { 12: 9, 14: 9.5 }, a3c: { 12: 12, 14: 7, 16: 10 }, sc4c: { 12: 9.5, 13: 4.5, 14: 8.5, 15: 7 },
     ivc: { 15: 4, 19: 12 }, schv: { 15: 4, 19: 12 } };
   let n = 0, malas = 0;
   for (const id in ESP) for (const ph of FASES) { const G = mapa(id, ph * T); for (const l in ESP[id]) { n++; const a = area(G, +l); if (a < ESP[id][l]) { malas++; falla(id + ', fase ' + f2(ph) + ': ' + NOM[l] + ' con ' + f1(a) + ' cm², se esperaba al menos ' + f1(ESP[id][l]).replace(',0', '')); } } }
