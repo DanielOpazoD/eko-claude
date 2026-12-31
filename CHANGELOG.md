@@ -11,13 +11,15 @@ Anatomía real:
 Ajustes a la forma de la tomografía, para que las mediciones queden en los rangos de las guías de ecocardiografía:
 
 - Tabique: grosor de la tabla (0,9 cm).
-- VD: 16 % más angosto. Sin el ajuste, el diámetro basal medía 4,8 cm.
+- VD: 24 % más angosto y con el fondo del ápex ocupado por trabéculas, como se ve en la ecografía. Sin el ajuste, el diámetro basal medía 4,8 cm y la cavidad llegaba casi tan abajo como la del VI. Queda en 3,8 cm de diámetro basal y 6,5 cm de largo.
 - Aurículas: 14 % más bajas; la izquierda 12 % más angosta de lado a lado y la derecha 15 % más angosta. Sin el ajuste, el volumen de AI indexado era de 44 ml/m² y el área de AD de 23,9 cm².
 - Con los ajustes, las 25 filas con rango quedan dentro entre 48 y 110 latidos por minuto. Con rangos de mujer quedarían fuera los volúmenes del VI.
 
 Planos y cursores:
 
 - El apical de 4 cámaras se inclina hacia la vena pulmonar inferior izquierda real.
+- El paraesternal largo se abre 22° y sube hacia la base: el ápex queda fuera del sector y la aorta sale casi horizontal.
+- Los papilares se ubican entre los planos apicales (346° y 231° alrededor del eje del VI) y son algo más delgados: ya no cruzan los cortes de 2, 3, 4 y 5 cámaras. En el subcostal de 4 cámaras no se dibujan.
 - El cursor de Doppler continuo de la tricúspide queda fijo en el espacio, en la posición del anillo a media sístole.
 - El cursor de Doppler pulsado de vena pulmonar se pone sobre la vena que quede en el plano.
 
@@ -27,7 +29,7 @@ Pruebas:
 - `tests/areas.json` regenerado.
 - Las 19 mediciones sobre la imagen quedan a menos de 10 % de la tabla a 55, 68 y 95 latidos por minuto.
 
-Lo que no cambia y sigue siendo modelado: velos, papilares en movimiento y contracción. La cavidad del VI queda irregular en sístole en los cortes apicales y el tronco pulmonar se ve corto en el eje corto de grandes vasos.
+Lo que no cambia y sigue siendo modelado: velos, papilares en movimiento y contracción. El tronco pulmonar se ve corto en el eje corto de grandes vasos.
 
 ## v12 (30 de diciembre de 2026, en la rama `v12`)
 

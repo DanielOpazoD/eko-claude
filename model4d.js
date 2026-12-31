@@ -118,7 +118,7 @@ const HEART4D = (() => {
   // Calibración a los rangos de la ecografía: la tomografía da aurículas y VD más grandes que los valores de referencia de la
   // ecografía 2D (que subestima los volúmenes). Se achican el ancho de la cavidad del VD, el alto de ambas aurículas y su ancho
   // transversal (la AI conserva su diámetro anteroposterior, que es el que se mide en modo M).
-  const SLA = 1.04, SLAm = 0.88, SRA = 0.85, SWRV = 0.84, SZAT = 0.86, LAr = PHYS.P.laMin / PHYS.P.laMax, RAr = 0.86;
+  const SLA = 1.04, SLAm = 0.88, SRA = 0.85, SWRV = 0.76, SZAT = 0.86, LAr = PHYS.P.laMin / PHYS.P.laMax, RAr = 0.86;
 
   // ---------- mapa inverso: del instante actual a fin de diástole ----------
   const Q = { x: 0, y: 0, z: 0, r: 0, th: 0, a: 0, b: 0, zb: 0 };
@@ -315,10 +315,10 @@ const HEART4D = (() => {
       g.hv = mv(ST.hv, 2.0); g.hvP = mv(ST.hvP, 2.0); g.hv2 = mv(ST.hv2, 2.0); g.hvm = mv(ST.hvm, 1.6); g.pvh = mv(ST.pvh, 5.3); }
     // músculos papilares, en coordenadas polares del VI: nacen de la pared en la unión del tercio apical con el medio y
     // suben pegados al endocardio; su posición se mide desde el endocardio del momento, para que sigan unidos a la pared
-    g.pm = [{ th: 25, z: 3.65 }, { th: 255, z: 3.5 }].map(p => {
+    g.pm = [{ th: 346, z: 3.65 }, { th: 231, z: 3.5 }].map(p => {
       const h = 1.3, kk = 1.3 - 0.14 * S.phi, zt = p.z + 0.9 * h; cenAt(zt); const cx = CX, cy = CY; tabs(zt, p.th * D2R);
       const rT = TQ.A * (1 - tbAt(zt) * (1 - g.k)) - pmD(0.9), zb = zbAt(cx, cy), d = dAt(g, cx, cy);
-      return { th: p.th, z: p.z, h, a: 0.31 * kk, b: 0.36 * kk, tip: [cx + Math.cos(p.th * D2R) * rT, cy + Math.sin(p.th * D2R) * rT, zt * (zb - d) / zb] };
+      return { th: p.th, z: p.z, h, a: 0.27 * kk, b: 0.26 * kk, tip: [cx + Math.cos(p.th * D2R) * rT, cy + Math.sin(p.th * D2R) * rT, zt * (zb - d) / zb] };
     });
     g.mb = ST.mb; g.tvPM = fwd(g, ST.tvPM);
     g.valves = valves(g, S);
@@ -357,6 +357,9 @@ const HEART4D = (() => {
       }
       if (pool === 2) {
         if (dSeg(qv, ST.mb[0], ST.mb[1]) < 0.13) return 9;
+        // ápex del VD: en la tomografía la cavidad llega casi tan abajo como la del VI; en el eco ese fondo está ocupado por
+        // trabéculas y la cavidad visible termina antes. Se rellena el fondo con músculo, con borde irregular
+        if (z < 1.6 + 0.22 * Math.sin(6 * Q.th + 2)) return 7;
         if (sb > -0.14 && z < 5 && (id >> 4) === 2 && sb > -0.14 * (1 - sm((z - 0.5) / 4.2)) * Math.max(0, Math.sin(9 * Q.th + 4 * z))) return 7;
         return 13;
       }
@@ -627,8 +630,8 @@ const HEART4D = (() => {
         // el haz entra por el borde esternal; la imagen se gira ~10° (base más profunda) para que la raíz aórtica quede
         // casi horizontal, en línea con el septo, como en el PLAX estándar. El plano contiene el eje largo y los centros
         // de las válvulas mitral y aórtica
-        const a0 = dirXY(aL + 180), e0 = [0, 0, 1], t = -10 * D2R, a = nrm(sub(mul(a0, Math.cos(t)), mul(e0, Math.sin(t)))), e = nrm(add(mul(e0, Math.cos(t)), mul(a0, Math.sin(t))));
-        const m = mix(MVc, AVc, 0.5), c = [m[0], m[1], 7.0]; p = { o: sub(c, mul(a, 8.3)), a, e, hide: { pv: 1, svc: 1 } }; p.depth = 16; break; }
+        const a0 = dirXY(aL + 180), e0 = [0, 0, 1], t = -22 * D2R, a = nrm(sub(mul(a0, Math.cos(t)), mul(e0, Math.sin(t)))), e = nrm(add(mul(e0, Math.cos(t)), mul(a0, Math.sin(t))));
+        const m = mix(MVc, AVc, 0.5), c = [m[0], m[1], 8.0]; p = { o: sub(c, mul(a, 7.8)), a, e, hide: { pv: 1, svc: 1 } }; p.depth = 16; break; }
       case 'psaxmv': case 'psaxpm': case 'psaxap': {
         // eje corto mitral: el plano queda bajo el anillo mitral en todo el ciclo (la base baja ~1,4 cm en sístole) y se
         // inclina hacia el lado derecho, donde el anillo tricuspídeo es más apical y baja más: así se ven los velos
@@ -663,7 +666,8 @@ const HEART4D = (() => {
         let a = nrm(add(add(mul(BODY.sup, 0.44), mul(BODY.post, 0.63)), mul(LEFT, 0.35))); a = nrm(sub(a, mul(n4, dot(a, n4))));
         let e = nrm(cross(n4, a)); if (e[2] > 0) e = mul(e, -1);
         const c = mix(mix(MVc, TVc, 0.5), [APEX[0] - 1.6, APEX[1], 3.2], 0.55);
-        p = { o: sub(c, mul(a, 10.8)), a, e, sub: true, hide: { pv: 1 } }; p.depth = 17; break;
+        /* el plano roza la cabeza de un papilar, que quedaba como una mancha suelta en la cavidad: no se dibuja en este corte */
+        p = { o: sub(c, mul(a, 10.8)), a, e, sub: true, hide: { pv: 1, pm: 1 } }; p.depth = 17; break;
       }
       case 'ivc': {
         const d = nrm(sub(g.ivc1, g.ivc0)), c = add(g.ivc0, mul(d, 1.5));
